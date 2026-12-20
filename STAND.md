@@ -40,7 +40,7 @@ ERA Analyst — сервис аналитики и отчётов по проц�
 
 ```bash
 cd stand
-./analyst/build.sh era-analyst:0.13.0-rc1   # без аргумента - тег по версии стенда (файл VERSION); ./era-stack.sh build делает это сам, если образа нет
+./analyst/build.sh era-analyst:0.13.0   # без аргумента - тег по версии стенда (файл VERSION); ./era-stack.sh build делает это сам, если образа нет
 ./analyst/build.sh --fingerprint    # отпечаток исходников Analyst (16 символов sha256)
 ERA_ANALYST_SKIP_TESTS=1 ./analyst/build.sh   # без unit-тестов
 ```
@@ -65,14 +65,14 @@ ERA_ANALYST_SKIP_TESTS=1 ./analyst/build.sh   # без unit-тестов
 
 С 0.13.0 версию задаёт стенд при запуске, а не образ:
 
-- версия стенда — файл `VERSION` в корне репозитория (`0.13.0-rc1`, при выпуске — `0.13.0`). `era-stack.sh` читает его в `ERA_VERSION` (значение из окружения главнее), проверяет вид `X.Y.Z` или `X.Y.Z-rcN`, а `stack.yaml` передаёт его сервису `analyst` как `MB_ERA_VERSION`;
+- версия стенда — файл `VERSION` в корне репозитория (`0.13.0`). `era-stack.sh` читает его в `ERA_VERSION` (значение из окружения главнее), проверяет вид `X.Y.Z` или `X.Y.Z-rcN`, а `stack.yaml` передаёт его сервису `analyst` как `MB_ERA_VERSION`;
 - настройка `era-version` (`overlay/src/metabase/era_guardian/settings.clj`, публичная, только из окружения) отдаёт её в `/api/session/properties`;
-- окно «Справка» → «О ERA Analyst» (патч `0016-era-version-from-env.patch`) показывает «У вас версия 0.13.0-rc1», строкой ниже — «На основе Metabase v0.64.13» и дату сборки. Без `MB_ERA_VERSION` окно показывает версию Metabase, как раньше;
+- окно «Справка» → «О ERA Analyst» (патч `0016-era-version-from-env.patch`) показывает «У вас версия 0.13.0», строкой ниже — «На основе Metabase v0.64.13» и дату сборки. Без `MB_ERA_VERSION` окно показывает версию Metabase, как раньше;
 - диагностика «Администрирование» → «Инструменты» → «Справка» (`/api/bug-reporting/details`) получила поле `metabase-info.era-analyst-version`;
 - `version.tag`, `version.properties` в `metabase.jar` и `metabase-info.version` остаются версией Metabase (`v0.64.13`): на них опираются проверка обновлений и код Metabase, менять их нельзя;
 - в `Dockerfile` нет ни `ARG ERA_ANALYST_VERSION`, ни метки версии; тег по умолчанию в `build.sh` берётся из `VERSION`. Файл `VERSION` в отпечаток не входит (на содержимое образа он не влияет), поэтому смена `0.13.0-rc1` → `0.13.0` отпечаток не меняет.
 
-Выпуск GA из принятого rc: в `VERSION` — `0.13.0`, в `era.env` — `ERA_ANALYST_IMAGE_TAG=0.13.0` (или оставить `0.13.0-rc1`), затем `./era-stack.sh build` (перетегирование без сборки) и `up`. Образ тот же, а интерфейс и API показывают `0.13.0`. e2e сверяет `era-version` с `VERSION` (или `ERA_E2E_VERSION`).
+Выпуск GA из принятого rc: в `VERSION` — версия выпуска, в `era.env` — `ERA_ANALYST_IMAGE_TAG` с ней же, затем `./era-stack.sh build` (перетегирование без сборки) и `up`. Образ тот же, а интерфейс и API показывают новую версию. Так выпущен 0.13.0: `era-analyst:0.13.0` — образ `0.13.0-rc1` (отпечаток `17c25c3837828042`). e2e сверяет `era-version` с `VERSION` (или `ERA_E2E_VERSION`).
 
 ## Публикация исходного кода
 
