@@ -6,7 +6,8 @@ type EraSettingKey =
   | "era-guardian-auto-redirect"
   | "era-password-login-enabled"
   | "era-source-url"
-  | "era-hide-upsells";
+  | "era-hide-upsells"
+  | "era-version";
 
 function get(key: EraSettingKey): unknown {
   // Ключи ERA не входят в типы настроек Metabase, поэтому обращаемся через unknown.
@@ -23,3 +24,8 @@ export const getEraSourceUrl = (): string | null => {
 };
 // Реклама платных функций Metabase скрыта (MB_ERA_HIDE_UPSELLS=true). При false - штатная OSS.
 export const isEraUpsellsHidden = () => get("era-hide-upsells") === true;
+// 0.13.0: версия ERA Analyst - версия стенда из окружения (MB_ERA_VERSION), не из образа.
+export const getEraVersion = (): string | null => {
+  const value = get("era-version");
+  return typeof value === "string" && value.length > 0 ? value : null;
+};

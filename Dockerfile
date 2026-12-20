@@ -5,7 +5,8 @@ FROM eclipse-temurin:25-jre-alpine
 
 ENV FC_LANG=en-US LC_CTYPE=en_US.UTF-8
 
-ARG ERA_ANALYST_VERSION=0.12.0-rc1
+# 0.13.0: версия ERA Analyst в образ не зашивается (ни ARG, ни метка): её задаёт стенд при запуске
+# (MB_ERA_VERSION из VERSION стенда), поэтому принятый образ rc выпускается как GA без пересборки.
 ARG GIT_COMMIT_SHA
 ENV GIT_COMMIT_SHA=${GIT_COMMIT_SHA}
 
@@ -27,7 +28,6 @@ COPY metabase.jar run_metabase.sh /app/
 COPY LICENSE.txt LICENSE-AGPL.txt /app/licenses/
 
 LABEL org.opencontainers.image.title="ERA Analyst" \
-      org.opencontainers.image.version="${ERA_ANALYST_VERSION}" \
       org.opencontainers.image.description="Metabase OSS v0.64.13 с входом через ERA Guardian и брендингом ERA" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.base.name="eclipse-temurin:25-jre-alpine"

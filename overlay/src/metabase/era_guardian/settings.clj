@@ -47,3 +47,12 @@
   :export?    false
   :setter     :none
   :getter     (fn [] (boolean (:hide-upsells? (era.config/config)))))
+
+(defsetting era-version
+  (deferred-tru "ERA Analyst version (the ERA stand version, from MB_ERA_VERSION at startup).")
+  :type       :string
+  :visibility :public
+  :export?    false
+  :encryption :no
+  :setter     :none
+  :getter     (fn [] (era.config/era-version)))

@@ -42,6 +42,13 @@
     (try (Long/parseLong v) (catch NumberFormatException _ default))
     default))
 
+(defn era-version
+  "0.13.0: версия ERA Analyst для интерфейса и API - MB_ERA_VERSION (версия стенда, файл VERSION),
+  nil - не задана. В образ не зашивается: принятый образ rc выпускается как GA без пересборки,
+  меняется только окружение."
+  []
+  (env "MB_ERA_VERSION"))
+
 (def admin-target
   "Специальное значение в маппинге групп: встроенная группа администраторов Metabase."
   "Administrators")

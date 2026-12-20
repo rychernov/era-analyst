@@ -1,0 +1,60 @@
+diff --git a/frontend/src/metabase/nav/components/AboutModal/AboutModal.tsx b/frontend/src/metabase/nav/components/AboutModal/AboutModal.tsx
+index 8233c12..0c2d842 100644
+--- a/frontend/src/metabase/nav/components/AboutModal/AboutModal.tsx
++++ b/frontend/src/metabase/nav/components/AboutModal/AboutModal.tsx
+@@ -6,6 +6,7 @@ import {
+   EraLicenseNotice,
+   PoweredByMetabase,
+ } from "metabase/era/components/PoweredByMetabase";
++import { getEraVersion } from "metabase/era/settings";
+ import { useSelector } from "metabase/redux";
+ import {
+   getApplicationName,
+@@ -33,6 +34,8 @@ export const AboutModal = ({
+   const version = useSetting("version") as MetabaseInfo["version"];
+   const applicationName = useSelector(getApplicationName);
+   const { tag, date, ...versionExtra } = version;
++  // ERA Analyst: версия стенда из окружения (MB_ERA_VERSION), версия Metabase - строкой ниже
++  const eraVersion = getEraVersion();
+ 
+   const isWhiteLabeling = useSelector(getIsWhiteLabeling);
+   const showTrademark = !isWhiteLabeling;
+@@ -45,9 +48,15 @@ export const AboutModal = ({
+         </Box>
+         <Stack gap={14} align="center">
+           <Title order={2}>{t`Thanks for using ${applicationName}!`}</Title>
+-          <Title order={4}>
+-            {t`You're on version`} {tag}
++          <Title order={4} data-testid="era-version">
++            {t`You're on version`} {eraVersion ?? tag}
+           </Title>
++          {eraVersion && (
++            // eslint-disable-next-line metabase/no-literal-metabase-strings -- версия исходного проекта
++            <Text c="text-secondary" fw="bold" data-testid="era-metabase-version">
++              {t`Based on Metabase ${tag}`}
++            </Text>
++          )}
+           <Text c="text-secondary" fw="bold">
+             {t`Built on`} {date}
+           </Text>
+diff --git a/src/metabase/bug_reporting/api.clj b/src/metabase/bug_reporting/api.clj
+index 68d0054..88f37d1 100644
+--- a/src/metabase/bug_reporting/api.clj
++++ b/src/metabase/bug_reporting/api.clj
+@@ -6,6 +6,7 @@
+    [metabase.bug-reporting.db :as bug-reporting.db]
+    [metabase.config.core :as config]
+    [metabase.driver :as driver]
++   [metabase.era-guardian.config :as era.config]
+    [metabase.permissions.core :as perms]
+    [metabase.premium-features.core :as premium-features]
+    [metabase.util.system-info :as u.system-info]
+@@ -22,6 +23,8 @@
+     :run-mode             (config/config-kw :mb-run-mode)
+     :plan-alias           (or (premium-features/plan-alias) "")
+     :version              config/mb-version-info
++    ;; ERA Analyst: версия стенда (MB_ERA_VERSION); :version - версия Metabase, на которой основан
++    :era-analyst-version  (era.config/era-version)
+     :settings             {:report-timezone (driver/report-timezone)}
+     :hosting-env          (analytics/environment-type)
+     :application-database (mdb/db-type)}

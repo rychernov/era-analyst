@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ERA Analyst 0.12.0: сквозная проверка входа через ERA Guardian на работающем стенде.
+"""ERA Analyst 0.13.0: сквозная проверка входа через ERA Guardian на работающем стенде.
 
 Нужны Python 3.10+ и Playwright (`pip install playwright && playwright install chromium`),
 браузер должен открывать https://analyst.<домен>/ (на сервере проверки - через SSH-туннель
@@ -25,6 +25,9 @@ secrets/era_ldap_demo_password).
      era_login из login_attributes PPetrov через API администратора) вопрос отказывает с понятной
      ошибкой, после повторного входа значения снова свои; публичная ссылка на такой вопрос отказывает
      с сообщением на русском. Кеш и публичный доступ возвращаются в исходное состояние.
+  9. 0.13.0, версия: era-version в /api/session/properties совпадает с версией стенда
+     (ERA_E2E_VERSION или файл VERSION в корне репозитория), окно «О ERA Analyst» показывает её,
+     а версия Metabase (version.tag) остаётся версией исходного проекта.
 Код возврата 0 - все проверки прошли.
 """
 import argparse
@@ -48,6 +51,38 @@ def demo_password():
 
 
 PW = demo_password()
+
+
+def stand_version():
+    """Версия стенда: ERA_E2E_VERSION или файл VERSION в корне репозитория."""
+    if os.environ.get("ERA_E2E_VERSION"):
+        return os.environ["ERA_E2E_VERSION"].strip()
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "VERSION")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        sys.exit("задайте ERA_E2E_VERSION (версия стенда) или положите файл VERSION")
+
+
+async def version_checks(pg):
+    """0.13.0: версия ERA Analyst в API и в окне «О ERA Analyst» - версия стенда."""
+    want = stand_version()
+    r = await api(pg, "/api/session/properties")
+    props = json.loads(r["body"]) if r["status"] == 200 else {}
+    check("0.13: era-version в /api/session/properties = версия стенда",
+          props.get("era-version") == want, f"{props.get('era-version')!r}, стенд {want}")
+    tag = (props.get("version") or {}).get("tag", "")
+    check("0.13: version.tag - версия Metabase", tag.startswith("v0."), tag)
+    await pg.click("[data-testid='app-switcher-target']")
+    await pg.wait_for_timeout(700)
+    await pg.get_by_text("Справка").hover()
+    await pg.wait_for_timeout(800)
+    await pg.get_by_role("menuitem", name="О ERA Analyst").click()
+    await pg.wait_for_timeout(1500)
+    shown = await pg.locator("[data-testid='era-version']").inner_text()
+    check("0.13: «О ERA Analyst» показывает версию стенда", shown.strip().endswith(" " + want), shown)
+    await pg.keyboard.press("Escape")
 failed = []
 
 
@@ -240,6 +275,7 @@ async def main(domain):
         u = json.loads(r["body"]) if r["status"] == 200 else {}
         check("IIvanov: вход и администратор", u.get("is_superuser") is True, u.get("email", r["status"]))
         check("IIvanov: имя из токена", u.get("first_name") == "Иван" and u.get("last_name") == "Иванов")
+        await version_checks(pg)
         cond = await sso_login(c, conductor + "/", "IIvanov")
         await pg.bring_to_front()
         await pg.click("[data-testid='app-switcher-target']")

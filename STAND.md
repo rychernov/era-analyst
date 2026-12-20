@@ -1,4 +1,4 @@
-# ERA Analyst 0.12.0
+# ERA Analyst 0.13.0
 
 ERA Analyst — сервис аналитики и отчётов по процессам ERA: сборка Metabase OSS v0.64.13 (LTS) из исходников с входом через ERA Guardian (OIDC) и внешним видом по брендбуку ERA 2.0.2. Адрес на стенде — https://analyst.localhost/ (`analyst.<ERA_DOMAIN>`).
 
@@ -17,6 +17,7 @@ ERA Analyst — сервис аналитики и отчётов по проц�
 | `patches/0001…0009-*.patch` | изменения файлов Metabase: маршруты `/auth/sso/era-guardian`, выключатель парольного входа, имя приложения, модуль ERA во фронтенде и выход, фирменный цвет, страница входа, логотип навбара, «Powered by Metabase», тема на странице входа без сеанса |
 | `patches/0010…0013-*.patch` (0.11.0-rc2) | закрытые пути входа мимо Guardian (Google, сброс пароля по ссылке, Slack Connect SSO), раздел Google в «Аутентификации», скрытие рекламы платных функций, цвета администраторов в «Людях» |
 | `patches/0014…0015-*.patch` (0.12.0) | переменные текущего пользователя `{{era_user_login}}` и `{{era_user_email}}` в SQL-вопросах: подстановка на сервере в `substitute-parameters`, без виджетов фильтров (раздел «Текущий пользователь в SQL») |
+| `patches/0016-era-version-from-env.patch` (0.13.0) | версия ERA Analyst из окружения (`MB_ERA_VERSION`) в окне «О ERA Analyst» и в диагностике администратора (раздел «Версия ERA Analyst») |
 | `patches/apply.sh` | наложение на чистое дерево: проверка SHA тега, копирование `overlay/`, `git apply` патчей по порядку (конфликт — остановка), русские строки из `i18n/` |
 | `overlay/src/metabase/era_guardian/` | вход через ERA Guardian (Clojure): настройки из окружения, PKCE, state/nonce, проверка ID-токена и logout-токена, JWKS, маппинг групп, провайдер `auth-identity`, выход |
 | `overlay/src/metabase/era_guardian/current_user.clj` (0.12.0) | текущий пользователь в SQL: сохранение логина при входе, подстановка значений, отказы |
@@ -27,7 +28,7 @@ ERA Analyst — сервис аналитики и отчётов по проц�
 | `i18n/era-analyst.ru.po` | русские строки ERA (английские — исходные строки `t\`…\`` в коде) |
 | `branding/` | логотип, знак, иллюстрация и favicon ERA Analyst (SVG) и генераторы `make-logo.py`, `make-art.py` |
 | `builder/Dockerfile` | сборочный образ `era-analyst-builder:0.64` как стадия builder Metabase (Node.js 22, Temurin 25 JDK, Clojure CLI, bun), но на Debian 12 |
-| `build.sh` | сборка `metabase.jar` и образа `era-analyst:<тег>` (стек берёт `0.12.0-ga`) в сборочном контейнере; `--fingerprint` — отпечаток исходников (метка образа `era.analyst.source`) |
+| `build.sh` | сборка `metabase.jar` и образа `era-analyst:<тег>` (стек берёт тег `ERA_ANALYST_IMAGE_TAG` из `era.env`, без аргумента — версия стенда из `VERSION`) в сборочном контейнере; `--fingerprint` — отпечаток исходников (метка образа `era.analyst.source`) |
 | `Dockerfile` | образ выполнения по образцу `bin/docker/Dockerfile` Metabase (Temurin 25 JRE, Alpine) |
 | `log4j2.xml` (0.11.0-rc3) | конфигурация журналов: штатный `resources/log4j2.xml` тега v0.64.13 и логгер журнала запросов с фильтром проверок здоровья, раздел «Логи и проверки здоровья» |
 | `db-init.sh` | задача `analyst-db-init`: БД `metabase` и роль `analyst_reader` (только чтение БД operaton) |
@@ -39,7 +40,7 @@ ERA Analyst — сервис аналитики и отчётов по проц�
 
 ```bash
 cd stand
-./analyst/build.sh era-analyst:0.12.0-ga   # без аргумента - тег по умолчанию из build.sh; ./era-stack.sh build делает это сам, если образа нет
+./analyst/build.sh era-analyst:0.13.0-rc1   # без аргумента - тег по версии стенда (файл VERSION); ./era-stack.sh build делает это сам, если образа нет
 ./analyst/build.sh --fingerprint    # отпечаток исходников Analyst (16 символов sha256)
 ERA_ANALYST_SKIP_TESTS=1 ./analyst/build.sh   # без unit-тестов
 ```
@@ -48,7 +49,7 @@ ERA_ANALYST_SKIP_TESTS=1 ./analyst/build.sh   # без unit-тестов
 
 На сервере проверки (8 vCPU, 16 ГБ, рядом работает стек) первая сборка заняла около 14 минут, повторная с кэшами — около 6 минут; сборочный контейнер ограничен 6 ГБ памяти (`ERA_ANALYST_BUILD_MEM`) и 6 CPU (`ERA_ANALYST_BUILD_CPUS`), на диске нужно около 15 ГБ (исходники, `node_modules`, кэши). Стек во время сборки не падал: свободной памяти оставалось больше 1 ГБ.
 
-`./era-stack.sh build` кладёт образ в реестр стенда как `127.0.0.1:5000/era/analyst:<тег>` (тег — в `build_analyst` в `era-stack.sh` и в `image` сервиса `analyst` в `stack.yaml`, сейчас `0.12.0-ga`). Выпуск 0.12.0 — тот же образ, что rc1 и rc2 (отпечаток `dd8d2bdf7297efd7`), под тегом `0.12.0-ga`; тег `0.12.0-rc1` в реестре остаётся. Тег по умолчанию в `build.sh` и `ERA_ANALYST_VERSION` в `Dockerfile` остались `0.12.0-rc1`: оба файла входят в отпечаток, и их правка дала бы новый отпечаток, то есть другой образ. Выпуск 0.11.0 — тот же образ, что rc2 и rc3 (digest `sha256:8002ea904e50…`), под тегом `0.11.0-ga`: тег `0.11.0` занят образом rc1, и на узле, где ставили rc1, `build` с этим тегом не собрал бы новый образ.
+`./era-stack.sh build` кладёт образ в реестр стенда как `127.0.0.1:5000/era/analyst:<тег>` (тег с 0.13.0 — `ERA_ANALYST_IMAGE_TAG` в `era.env`, его берут и `build_analyst` в `era-stack.sh`, и `image` сервиса `analyst` в `stack.yaml`; сейчас `0.13.0-rc1`). Если такого тега нет ни на узле, ни в реестре, а на узле есть образ `era-analyst` с той же меткой `era.analyst.source`, `build` ставит ему новый тег без пересборки (раньше это делалось вручную, `docker tag`). Выпуск 0.12.0 — тот же образ, что rc1 и rc2 (отпечаток `dd8d2bdf7297efd7`), под тегом `0.12.0-ga`; тег `0.12.0-rc1` в реестре остаётся. Тег по умолчанию в `build.sh` и `ERA_ANALYST_VERSION` в `Dockerfile` остались `0.12.0-rc1`: оба файла входят в отпечаток, и их правка дала бы новый отпечаток, то есть другой образ. Выпуск 0.11.0 — тот же образ, что rc2 и rc3 (digest `sha256:8002ea904e50…`), под тегом `0.11.0-ga`: тег `0.11.0` занят образом rc1, и на узле, где ставили rc1, `build` с этим тегом не собрал бы новый образ.
 
 С 0.12.0 тег образа неизменяем и это проверяется автоматически. Образ несёт метку `era.analyst.source` — отпечаток исходников (`build.sh --fingerprint`: `Dockerfile`, `build.sh`, `builder/`, `overlay/`, `patches/`, `i18n/`, `branding/` и тег Metabase), а `build` перед сборкой:
 
@@ -57,6 +58,21 @@ ERA_ANALYST_SKIP_TESTS=1 ./analyst/build.sh   # без unit-тестов
 - `ERA_REBUILD=1` с тегом, который уже есть в реестре, — ошибка: выпущенный тег не перезаписывается.
 
 В `log4j2.xml` и `e2e/` отпечаток не входит: файл журналов подключается к контейнеру как docker config, а e2e в образ не попадает. Поэтому 0.12.0-rc2 (новые логгеры синхронизации в `log4j2.xml`, сценарий «не входил после обновления» в e2e) работает на том же образе `era-analyst:0.12.0-rc1` (метка `dd8d2bdf7297efd7`), а снимок исходников публикуется как `v0.12.0-rc2`: в нём актуальный `log4j2.xml`.
+
+## Версия ERA Analyst (0.13.0)
+
+До 0.13.0 версия выпуска зашивалась в образ: `ARG ERA_ANALYST_VERSION` в `Dockerfile` (метка `org.opencontainers.image.version`) и тег по умолчанию в `build.sh`. Оба файла входят в отпечаток исходников, поэтому при выпуске GA из принятого rc их нельзя было поправить без нового образа, и в образе `0.12.0-ga` метка осталась `0.12.0-rc1`. В интерфейсе версии ERA не было вовсе: окно «О ERA Analyst» и `/api/session/properties` показывали только версию Metabase.
+
+С 0.13.0 версию задаёт стенд при запуске, а не образ:
+
+- версия стенда — файл `VERSION` в корне репозитория (`0.13.0-rc1`, при выпуске — `0.13.0`). `era-stack.sh` читает его в `ERA_VERSION` (значение из окружения главнее), проверяет вид `X.Y.Z` или `X.Y.Z-rcN`, а `stack.yaml` передаёт его сервису `analyst` как `MB_ERA_VERSION`;
+- настройка `era-version` (`overlay/src/metabase/era_guardian/settings.clj`, публичная, только из окружения) отдаёт её в `/api/session/properties`;
+- окно «Справка» → «О ERA Analyst» (патч `0016-era-version-from-env.patch`) показывает «У вас версия 0.13.0-rc1», строкой ниже — «На основе Metabase v0.64.13» и дату сборки. Без `MB_ERA_VERSION` окно показывает версию Metabase, как раньше;
+- диагностика «Администрирование» → «Инструменты» → «Справка» (`/api/bug-reporting/details`) получила поле `metabase-info.era-analyst-version`;
+- `version.tag`, `version.properties` в `metabase.jar` и `metabase-info.version` остаются версией Metabase (`v0.64.13`): на них опираются проверка обновлений и код Metabase, менять их нельзя;
+- в `Dockerfile` нет ни `ARG ERA_ANALYST_VERSION`, ни метки версии; тег по умолчанию в `build.sh` берётся из `VERSION`. Файл `VERSION` в отпечаток не входит (на содержимое образа он не влияет), поэтому смена `0.13.0-rc1` → `0.13.0` отпечаток не меняет.
+
+Выпуск GA из принятого rc: в `VERSION` — `0.13.0`, в `era.env` — `ERA_ANALYST_IMAGE_TAG=0.13.0` (или оставить `0.13.0-rc1`), затем `./era-stack.sh build` (перетегирование без сборки) и `up`. Образ тот же, а интерфейс и API показывают `0.13.0`. e2e сверяет `era-version` с `VERSION` (или `ERA_E2E_VERSION`).
 
 ## Публикация исходного кода
 

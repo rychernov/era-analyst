@@ -5,8 +5,13 @@
 # Идемпотентно: существующие роли и БД не пересоздаются, пароли и права выставляются заново
 # (смена секрета применяется следующим `./era-stack.sh up`). postgres/init.sql выполняется только на
 # пустом томе, поэтому для обновления 0.10.0 -> 0.11.0 нужна отдельная задача.
+# 0.13.0: ANALYST_DB_ROLES=external - роли metabase, analyst_reader и БД metabase создаёт
+# infra/install.sh на era-infra-1 (пароли - те же секреты), задача подключается владельцем БД operaton
+# (PGUSER=operaton) и только выдаёт analyst_reader права на чтение. Суперпользователь по сети не нужен.
 set -euo pipefail
-: "${PGHOST:?}" "${PGPASSWORD:?}" "${ANALYST_DB_PASSWORD:?}" "${ANALYST_READER_PASSWORD:?}"
+ROLES=${ANALYST_DB_ROLES:-local}
+: "${PGHOST:?}" "${PGPASSWORD:?}"
+[ "$ROLES" = external ] || : "${ANALYST_DB_PASSWORD:?}" "${ANALYST_READER_PASSWORD:?}"
 export PGUSER=${PGUSER:-postgres}
 APP_DB=${ANALYST_DB_NAME:-metabase}
 APP_USER=${ANALYST_DB_USER:-metabase}
@@ -15,9 +20,9 @@ SRC_DB=${ANALYST_SOURCE_DB:-operaton}
 SRC_OWNER=${ANALYST_SOURCE_OWNER:-operaton}
 log() { echo "[analyst-db-init] $*"; }
 
-for i in $(seq 1 120); do pg_isready -q -d postgres && break; sleep 2; done
+for i in $(seq 1 120); do pg_isready -q -d "$SRC_DB" && break; sleep 2; done
 
-psql -v ON_ERROR_STOP=1 -q -d postgres \
+[ "$ROLES" = external ] || psql -v ON_ERROR_STOP=1 -q -d postgres \
   -v app_db="$APP_DB" -v app_user="$APP_USER" -v app_pw="$ANALYST_DB_PASSWORD" \
   -v reader="$READER" -v reader_pw="$ANALYST_READER_PASSWORD" -v src_db="$SRC_DB" <<'SQL'
 SELECT format('CREATE ROLE %I LOGIN', :'app_user')

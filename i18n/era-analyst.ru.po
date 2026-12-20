@@ -107,3 +107,9 @@ msgstr "Логин текущего пользователя в ERA Guardian п�
 
 msgid "The era_user_login and era_user_email variables are filled in by ERA Analyst for the current user; their values cannot be passed in a request."
 msgstr "Переменные era_user_login и era_user_email заполняет ERA Analyst для текущего пользователя; передавать их значения в запросе нельзя."
+
+msgid "Based on Metabase {0}"
+msgstr "На основе Metabase {0}"
+
+msgid "ERA Analyst version (the ERA stand version, from MB_ERA_VERSION at startup)."
+msgstr "Версия ERA Analyst (версия стенда ERA, из MB_ERA_VERSION при запуске)."
