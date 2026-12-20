@@ -2,7 +2,7 @@
 
 ERA Analyst — форк [Metabase OSS](https://github.com/metabase/metabase) v0.64.13 (LTS) со входом через ERA Guardian (Keycloak, OpenID Connect) и внешним видом ERA. Здесь лежат исходные тексты изменений ERA: набор патчей к upstream, новые файлы и сценарии сборки. Из них и тега upstream воспроизводится полное дерево исходников, из которого собирается образ.
 
-Репозиторий — исходный код изменённой версии, которую пользователи ERA Analyst получают по сети (GNU AGPL-3.0, раздел 13). Каждый выпуск — отдельный коммит-снимок и тег с тем же именем, что выпуск стенда ERA, в котором работает Analyst: `v0.11.0` — первый выпуск. Сам стенд ERA (Operaton, ERA Guardian, ERA Observer и остальные сервисы) — отдельный проект, в этот репозиторий не входит.
+Репозиторий — исходный код изменённой версии, которую пользователи ERA Analyst получают по сети (GNU AGPL-3.0, раздел 13). Каждый выпуск — отдельный коммит-снимок и тег с тем же именем, что выпуск стенда ERA, в котором работает Analyst: `v0.11.0` — первый выпуск, `v0.12.0-rc1` — предварительный выпуск с переменными текущего пользователя в SQL. Сам стенд ERA (Operaton, ERA Guardian, ERA Observer и остальные сервисы) — отдельный проект, в этот репозиторий не входит.
 
 ## Основа
 
@@ -20,7 +20,7 @@ ERA Analyst — форк [Metabase OSS](https://github.com/metabase/metabase) v0
 Нужны Linux с Docker и доступ в интернет (клон Metabase, зависимости Maven, npm и bun). Сборка идёт в контейнере, на хосте ничего, кроме Docker, не требуется.
 
 ```bash
-./build.sh                              # образ era-analyst:0.11.0-ga
+./build.sh                              # образ era-analyst:0.12.0-rc1
 ./build.sh my-registry/era-analyst:tag  # свой тег образа
 ERA_ANALYST_SKIP_TESTS=1 ./build.sh     # без unit-тестов
 ```
@@ -29,8 +29,8 @@ ERA_ANALYST_SKIP_TESTS=1 ./build.sh     # без unit-тестов
 
 1. Клонирует тег `v0.64.13` в `~/.cache/era-analyst/metabase` (каталог — `ERA_ANALYST_SRC`). При каждой сборке дерево возвращается к чистому тегу, `node_modules` и кэши сохраняются.
 2. Собирает сборочный образ `era-analyst-builder:0.64` (`builder/Dockerfile`: Debian 12, Node.js 22, Temurin 25 JDK, Clojure CLI, bun), если его нет.
-3. Запускает `patches/apply.sh`: проверяет SHA тега, копирует `overlay/`, применяет патчи `patches/0001…0013` по порядку (при конфликте сборка останавливается) и добавляет русские строки из `i18n/`.
-4. Запускает unit-тесты `metabase.era-guardian.*` (18 тестов, 101 проверка).
+3. Запускает `patches/apply.sh`: проверяет SHA тега, копирует `overlay/`, применяет патчи `patches/0001…0015` по порядку (при конфликте сборка останавливается) и добавляет русские строки из `i18n/`.
+4. Запускает unit-тесты `metabase.era-guardian.*` (25 тестов, 130 проверок).
 5. Собирает `metabase.jar` штатным сценарием Metabase в редакции OSS и проверяет, что в jar нет ни одного файла `metabase_enterprise/`. Если такой файл есть, сборка останавливается с ошибкой.
 6. Собирает образ выполнения по `Dockerfile`. Он повторяет `bin/docker/Dockerfile` Metabase: Temurin 25 JRE на Alpine, шрифты Noto с кириллицей для выгрузок PDF и PNG.
 

@@ -95,3 +95,15 @@ msgstr "Вход через Google отключён"
 
 msgid "Google sign-in is disabled in ERA Analyst: users sign in with ERA Guardian. The server rejects Google sign-in attempts even if Google settings were saved earlier."
 msgstr "Вход через Google в ERA Analyst отключён: пользователи входят через ERA Guardian. Сервер отклоняет попытки входа через Google, даже если настройки Google были сохранены ранее."
+
+msgid "This question uses the current user (era_user_login or era_user_email variables) and does not work via a public link or embedding. Open it in ERA Analyst after signing in via ERA Guardian."
+msgstr "Этот вопрос использует текущего пользователя (переменные era_user_login или era_user_email) и не работает по публичной ссылке или во встраивании. Откройте его в ERA Analyst после входа через ERA Guardian."
+
+msgid "This question uses the current user (era_user_login or era_user_email variables) and runs only for a signed-in ERA Analyst user."
+msgstr "Этот вопрос использует текущего пользователя (переменные era_user_login или era_user_email) и выполняется только для пользователя, вошедшего в ERA Analyst."
+
+msgid "The ERA Guardian login of the current user is not known yet: sign out and sign in to ERA Analyst via ERA Guardian once, then run the question again."
+msgstr "Логин текущего пользователя в ERA Guardian пока неизвестен: выйдите и один раз войдите в ERA Analyst через ERA Guardian, затем выполните вопрос снова."
+
+msgid "The era_user_login and era_user_email variables are filled in by ERA Analyst for the current user; their values cannot be passed in a request."
+msgstr "Переменные era_user_login и era_user_email заполняет ERA Analyst для текущего пользователя; передавать их значения в запросе нельзя."

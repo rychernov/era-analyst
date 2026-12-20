@@ -1,0 +1,44 @@
+diff --git a/src/metabase/query_processor/card.clj b/src/metabase/query_processor/card.clj
+index 21d5d4be..f905d407 100644
+--- a/src/metabase/query_processor/card.clj
++++ b/src/metabase/query_processor/card.clj
+@@ -6,6 +6,7 @@
+    [medley.core :as m]
+    [metabase.api.common :as api]
+    [metabase.cache.core :as cache]
++   [metabase.era-guardian.current-user :as era.current-user]
+    [metabase.events.core :as events]
+    [metabase.lib.core :as lib]
+    [metabase.lib.schema :as lib.schema]
+@@ -168,7 +169,9 @@
+   should always be there. Apparently lots of e2e tests are sloppy about this so this is included as a convenience."
+   [card :- [:maybe ::queries.schema/card]]
+   (for [{tag-type :type, widget-type :widget-type, :as tag} (some-> card :dataset_query not-empty lib/all-template-tags)
+-        :when                         (parameter-template-tag? tag)]
++        :when                         (and (parameter-template-tag? tag)
++                                           ;; ERA Analyst: переменные текущего пользователя не параметры
++                                           (not (era.current-user/reserved-tag? (:name tag))))]
+     {:id       (:id tag)
+      :type     (or widget-type (case tag-type
+                                  :temporal-unit :temporal-unit
+diff --git a/src/metabase/query_processor/middleware/parameters.clj b/src/metabase/query_processor/middleware/parameters.clj
+index b5d5c9c7..c3707f61 100644
+--- a/src/metabase/query_processor/middleware/parameters.clj
++++ b/src/metabase/query_processor/middleware/parameters.clj
+@@ -4,6 +4,7 @@
+   (:require
+    [clojure.set :as set]
+    [medley.core :as m]
++   [metabase.era-guardian.current-user :as era.current-user]
+    [metabase.lib.core :as lib]
+    [metabase.lib.parameters :as lib.parameters]
+    [metabase.lib.schema :as lib.schema]
+@@ -179,5 +180,8 @@
+   case, the temporal bucketing on a breakout altered by a `:temporal-unit` parameter.)"
+   [query :- ::lib.schema/query]
+   (-> query
++      ;; ERA Analyst: {{era_user_login}} и {{era_user_email}} — значения текущего пользователя, см.
++      ;; metabase.era-guardian.current-user
++      era.current-user/substitute-current-user
+       hoist-database-for-snippet-tags
+       expand-parameters))

@@ -8,6 +8,7 @@
    [clojure.string :as str]
    [metabase.auth-identity.core :as auth-identity]
    [metabase.era-guardian.config :as era.config]
+   [metabase.era-guardian.current-user :as era.current-user]
    [metabase.era-guardian.groups :as era.groups]
    [metabase.util.i18n :refer [deferred-tru]]
    [metabase.util.log :as log]
@@ -79,5 +80,7 @@
     (let [cfg (era.config/config)
           {:keys [ok? targets mappings]} (check-access cfg claims)]
       (when ok?
-        (era.groups/sync-user-groups! (:id user) mappings targets))))
+        (era.groups/sync-user-groups! (:id user) mappings targets)
+        ;; логин ERA Guardian для переменной {{era_user_login}} (0.12.0)
+        (era.current-user/save-login! (:id user) claims))))
   result)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ERA Analyst: сборка образа era-analyst из исходников Metabase OSS (тег v0.64.13) с изменениями ERA.
-#   analyst/build.sh [тег образа]          по умолчанию era-analyst:0.11.0-ga
+#   analyst/build.sh [тег образа]          по умолчанию era-analyst:0.12.0-rc1
+#   analyst/build.sh --fingerprint         отпечаток исходников (метка образа era.analyst.source)
 # Переменные:
 #   ERA_ANALYST_SRC         рабочий клон Metabase (по умолчанию ~/.cache/era-analyst/metabase)
 #   ERA_ANALYST_MB_TAG      тег Metabase (v0.64.13); при переносе на 64.x задайте и EXPECTED_SHA
@@ -12,8 +13,21 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-IMAGE="${1:-era-analyst:0.11.0-ga}"
 MB_TAG="${ERA_ANALYST_MB_TAG:-v0.64.13}"
+
+# Отпечаток исходников образа: всё, из чего он собирается (не e2e, документация и публикация).
+# era-stack.sh build сравнивает его с меткой уже собранного образа, чтобы один тег не означал
+# разные образы (0.12.0).
+fingerprint() {
+  (cd "$HERE" && find Dockerfile build.sh builder overlay patches i18n branding -type f -print0 \
+     | LC_ALL=C sort -z | xargs -0 sha256sum && echo "metabase $MB_TAG") | sha256sum | cut -c1-16
+}
+if [ "${1:-}" = "--fingerprint" ]; then
+  fingerprint
+  exit 0
+fi
+
+IMAGE="${1:-era-analyst:0.12.0-rc1}"
 SRC="${ERA_ANALYST_SRC:-$HOME/.cache/era-analyst/metabase}"
 BUILDER=era-analyst-builder:0.64
 log() { echo "[analyst-build] $*"; }
@@ -41,7 +55,7 @@ run "git reset -q --hard && git clean -q -fd && /era/patches/apply.sh /src $MB_T
 
 if [ "${ERA_ANALYST_SKIP_TESTS:-}" != 1 ]; then
   log "unit-тесты era-guardian"
-  run "clojure -X:dev:test :only '[metabase.era-guardian.tokens-test metabase.era-guardian.flow-test]'"
+  run "clojure -X:dev:test :only '[metabase.era-guardian.tokens-test metabase.era-guardian.flow-test metabase.era-guardian.current-user-test]'"
 fi
 
 log "сборка metabase.jar (OSS)"
@@ -66,5 +80,6 @@ cp "$JAR" "$SRC/bin/docker/run_metabase.sh" "$SRC/bin/docker/blocked.certs" \
    "$SRC/bin/docker/DigiCertGlobalRootG2.crt.pem" "$HERE/Dockerfile" "$CTX/"
 cp "$SRC/LICENSE.txt" "$SRC/LICENSE-AGPL.txt" "$CTX/"
 log "образ $IMAGE"
-docker build -q -t "$IMAGE" --build-arg GIT_COMMIT_SHA="$(git -C "$SRC" rev-parse HEAD)" "$CTX" >/dev/null
+docker build -q -t "$IMAGE" --build-arg GIT_COMMIT_SHA="$(git -C "$SRC" rev-parse HEAD)" \
+  --build-arg ERA_ANALYST_VERSION="${IMAGE##*:}" --label era.analyst.source="$(fingerprint)" "$CTX" >/dev/null
 log "готово: $IMAGE"

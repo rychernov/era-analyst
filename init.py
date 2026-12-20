@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ERA Analyst 0.11.0: первичная настройка Metabase через API (задача analyst-init, при каждом up).
+"""ERA Analyst 0.12.0: первичная настройка Metabase через API (задача analyst-init, при каждом up).
 
 Идемпотентно, объекты ищутся по имени:
   1. первый запуск: /api/setup - локальный аварийный администратор (вход паролем - только он и только
@@ -11,7 +11,10 @@
   5. демо-вопросы и дашборд «Процессы ERA Conductor» (создаются, если их нет; правки пользователей
      не перезаписываются);
   6. ANALYST_DEMO_PROCESSES=true и в истории Operaton нет ни одного экземпляра (чистый стенд) -
-     несколько демо-экземпляров процессов через /engine-rest, чтобы дашборду было что показать.
+     несколько демо-экземпляров процессов через /engine-rest, чтобы дашборду было что показать;
+  7. 0.12.0: вопросы «Текущий пользователь» и «Мои задачи в ERA Conductor» с переменными
+     {{era_user_login}}/{{era_user_email}} (добавляются и на существующий дашборд); при
+     ANALYST_DEMO_PROCESSES=true - по одной открытой задаче на iivanov и ppetrov, если у них нет задач.
 Только стандартная библиотека Python (образ apache/nifi:2.11.0).
 """
 import json
@@ -203,14 +206,45 @@ ORDER BY 1"""
 
 TASKS_SQL = """SELECT count(*) AS "Открытых задач" FROM act_ru_task"""
 
+# 0.12.0: переменные текущего пользователя {{era_user_login}} и {{era_user_email}} - значения
+# подставляет ERA Analyst на сервере (README.md, «Текущий пользователь в SQL»)
+CURRENT_USER_SQL = """SELECT CAST({{era_user_login}} AS text) AS "Логин",
+       CAST({{era_user_email}} AS text) AS "Email"
+LIMIT 1"""
+
+MY_TASKS_SQL = """SELECT t.name_ AS "Задача",
+       coalesce(d.name_, d.key_) AS "Процесс",
+       e.business_key_ AS "Бизнес-ключ",
+       t.create_time_ AS "Создана"
+FROM act_ru_task t
+JOIN act_re_procdef d ON d.id_ = t.proc_def_id_
+LEFT JOIN act_ru_execution e ON e.id_ = t.proc_inst_id_
+WHERE t.assignee_ = {{era_user_login}}
+ORDER BY t.create_time_ DESC"""
+
+
+def user_tag(name, display):
+    return {"id": f"era-{name}", "name": name, "display-name": display, "type": "text"}
+
+
+LOGIN_TAG = user_tag("era_user_login", "Логин текущего пользователя")
+EMAIL_TAG = user_tag("era_user_email", "Email текущего пользователя")
+
+# (название, SQL, вид, настройки, переменные SQL)
 CARDS = [
     ("Процессы по статусам", STATUS_SQL, "pie",
-     {"pie.dimension": "Статус", "pie.metric": "Процессов"}),
+     {"pie.dimension": "Статус", "pie.metric": "Процессов"}, {}),
     ("Процессы по определениям", BY_DEFINITION_SQL, "bar",
      {"graph.dimensions": ["Процесс"], "graph.metrics": ["Выполняется", "Завершено"],
-      "stackable.stack_type": "stacked"}),
-    ("Открытые задачи Tasklist", TASKS_SQL, "scalar", {}),
+      "stackable.stack_type": "stacked"}, {}),
+    ("Открытые задачи Tasklist", TASKS_SQL, "scalar", {}, {}),
+    ("Текущий пользователь", CURRENT_USER_SQL, "table", {},
+     {"era_user_login": LOGIN_TAG, "era_user_email": EMAIL_TAG}),
+    ("Мои задачи в ERA Conductor", MY_TASKS_SQL, "table", {}, {"era_user_login": LOGIN_TAG}),
 ]
+
+# Раскладка дашборда: (строка, колонка, ширина, высота) для вопросов CARDS по порядку
+LAYOUT = [(0, 0, 12, 7), (3, 12, 12, 7), (0, 12, 12, 3), (7, 0, 12, 3), (10, 0, 24, 6)]
 
 
 def ensure_cards(api, db_id, coll_id):
@@ -218,7 +252,7 @@ def ensure_cards(api, db_id, coll_id):
     items = items.get("data", items) if isinstance(items, dict) else items
     have = {i["name"]: i["id"] for i in items}
     ids = []
-    for name, sql, display, viz in CARDS:
+    for name, sql, display, viz, tags in CARDS:
         if name in have:
             ids.append(have[name])
             continue
@@ -226,7 +260,8 @@ def ensure_cards(api, db_id, coll_id):
         card = api.post("/api/card", {
             "name": name, "type": "question", "display": display, "visualization_settings": viz,
             "collection_id": coll_id,
-            "dataset_query": {"type": "native", "database": db_id, "native": {"query": sql}},
+            "dataset_query": {"type": "native", "database": db_id,
+                              "native": {"query": sql, "template-tags": tags}},
         })
         ids.append(card["id"])
     return ids
@@ -242,14 +277,22 @@ def ensure_dashboard(api, coll_id, card_ids):
             "name": DASHBOARD, "collection_id": coll_id,
             "description": "Экземпляры процессов ERA Conductor по статусам и определениям"})["id"]
     dash = api.get(f"/api/dashboard/{dash_id}")
-    if dash.get("dashcards"):
+    have = dash.get("dashcards") or []
+    placed = {d.get("card_id") for d in have}
+    # Карточки, которых ещё нет на дашборде (при обновлении стенда - новые вопросы 0.12.0).
+    # Существующие карточки передаются как есть: PUT заменяет весь набор карточек.
+    new = [(cid, pos) for cid, pos in zip(card_ids, LAYOUT) if cid not in placed]
+    if not new:
         return dash_id
-    status, by_def, tasks = card_ids
-    layout = [(status, 0, 0, 12, 7), (tasks, 0, 12, 12, 3), (by_def, 3, 12, 12, 7)]
-    api.put(f"/api/dashboard/{dash_id}", {"dashcards": [
+    if have:
+        log(f"дашборд «{DASHBOARD}»: новые вопросы ({len(new)})")
+    keep = [{k: d.get(k) for k in ("id", "card_id", "row", "col", "size_x", "size_y",
+                                    "parameter_mappings", "visualization_settings", "series")}
+            for d in have]
+    api.put(f"/api/dashboard/{dash_id}", {"dashcards": keep + [
         {"id": -(n + 1), "card_id": cid, "row": row, "col": col, "size_x": sx, "size_y": sy,
          "parameter_mappings": [], "visualization_settings": {}}
-        for n, (cid, row, col, sx, sy) in enumerate(layout)]})
+        for n, (cid, (row, col, sx, sy)) in enumerate(new)]})
     return dash_id
 
 
@@ -287,9 +330,35 @@ def demo_processes():
     log(f"демо-процессы Conductor: запущено {len(started)}, прервано {1 if review else 0}")
 
 
+DEMO_ASSIGNEES = [u for u in os.environ.get("ANALYST_DEMO_ASSIGNEES", "iivanov,ppetrov").split(",")
+                  if u.strip()]
+
+
+def demo_assignees():
+    """Демо для «Мои задачи в ERA Conductor»: по одной открытой задаче на каждого из
+    ANALYST_DEMO_ASSIGNEES, если у него ещё нет ни одной (повторно не переназначается)."""
+    if not DEMO_PROCESSES or not DEMO_ASSIGNEES:
+        return
+    try:
+        free = rest("GET", "/task?unassigned=true&sortBy=created&sortOrder=asc") or []
+        done = []
+        for user in (u.strip() for u in DEMO_ASSIGNEES):
+            if rest("GET", f"/task/count?assignee={user}")["count"] > 0 or not free:
+                continue
+            task = free.pop(0)
+            rest("POST", f"/task/{task['id']}/assignee", {"userId": user})
+            done.append(user)
+    except Exception as e:  # Conductor недоступен - вопрос просто пуст
+        log(f"демо-назначение задач пропущено: {e}")
+        return
+    if done:
+        log(f"демо-задачи назначены: {', '.join(done)}")
+
+
 def main():
     api = Api()
     demo_processes()
+    demo_assignees()
     wait_ready(api)
     authenticate(api)
     groups = api.get("/api/permissions/group")
