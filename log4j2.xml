@@ -18,7 +18,7 @@
   - MB_ERA_LOG_HEALTHCHECKS=true (era.env: ERA_ANALYST_LOG_HEALTHCHECKS) - фильтр не создаётся
     (арбитр EnvironmentArbiter log4j2), проверки снова пишутся в журнал.
 
-  ERA (0.12.0-rc2): журнал синхронизации метаданных и поиска
+  ERA (0.12.0): журнал синхронизации метаданных и поиска
   - логгеры metabase.sync (sync.util, sync.analyze, sync.sync-metadata.*, sync.field-values ...),
     metabase.analyze (analyze.fingerprint ...), metabase.search.core и metabase.search.appdb.index;
   - уровень - MB_ERA_SYNC_LOG_LEVEL (era.env: ERA_ANALYST_SYNC_LOG_LEVEL), по умолчанию WARN: без

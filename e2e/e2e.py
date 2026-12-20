@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ERA Analyst 0.12.0-rc2: сквозная проверка входа через ERA Guardian на работающем стенде.
+"""ERA Analyst 0.12.0: сквозная проверка входа через ERA Guardian на работающем стенде.
 
 Нужны Python 3.10+ и Playwright (`pip install playwright && playwright install chromium`),
 браузер должен открывать https://analyst.<домен>/ (на сервере проверки - через SSH-туннель

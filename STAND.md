@@ -27,7 +27,7 @@ ERA Analyst — сервис аналитики и отчётов по проц�
 | `i18n/era-analyst.ru.po` | русские строки ERA (английские — исходные строки `t\`…\`` в коде) |
 | `branding/` | логотип, знак, иллюстрация и favicon ERA Analyst (SVG) и генераторы `make-logo.py`, `make-art.py` |
 | `builder/Dockerfile` | сборочный образ `era-analyst-builder:0.64` как стадия builder Metabase (Node.js 22, Temurin 25 JDK, Clojure CLI, bun), но на Debian 12 |
-| `build.sh` | сборка `metabase.jar` и образа `era-analyst:0.12.0-rc1` в сборочном контейнере; `--fingerprint` — отпечаток исходников (метка образа `era.analyst.source`) |
+| `build.sh` | сборка `metabase.jar` и образа `era-analyst:<тег>` (стек берёт `0.12.0-ga`) в сборочном контейнере; `--fingerprint` — отпечаток исходников (метка образа `era.analyst.source`) |
 | `Dockerfile` | образ выполнения по образцу `bin/docker/Dockerfile` Metabase (Temurin 25 JRE, Alpine) |
 | `log4j2.xml` (0.11.0-rc3) | конфигурация журналов: штатный `resources/log4j2.xml` тега v0.64.13 и логгер журнала запросов с фильтром проверок здоровья, раздел «Логи и проверки здоровья» |
 | `db-init.sh` | задача `analyst-db-init`: БД `metabase` и роль `analyst_reader` (только чтение БД operaton) |
@@ -39,7 +39,7 @@ ERA Analyst — сервис аналитики и отчётов по проц�
 
 ```bash
 cd stand
-./analyst/build.sh                  # era-analyst:0.12.0-rc1; ./era-stack.sh build делает это сам, если образа нет
+./analyst/build.sh era-analyst:0.12.0-ga   # без аргумента - тег по умолчанию из build.sh; ./era-stack.sh build делает это сам, если образа нет
 ./analyst/build.sh --fingerprint    # отпечаток исходников Analyst (16 символов sha256)
 ERA_ANALYST_SKIP_TESTS=1 ./analyst/build.sh   # без unit-тестов
 ```
@@ -48,7 +48,7 @@ ERA_ANALYST_SKIP_TESTS=1 ./analyst/build.sh   # без unit-тестов
 
 На сервере проверки (8 vCPU, 16 ГБ, рядом работает стек) первая сборка заняла около 14 минут, повторная с кэшами — около 6 минут; сборочный контейнер ограничен 6 ГБ памяти (`ERA_ANALYST_BUILD_MEM`) и 6 CPU (`ERA_ANALYST_BUILD_CPUS`), на диске нужно около 15 ГБ (исходники, `node_modules`, кэши). Стек во время сборки не падал: свободной памяти оставалось больше 1 ГБ.
 
-`./era-stack.sh build` кладёт образ в реестр стенда как `127.0.0.1:5000/era/analyst:<тег>` (тег — в `build_analyst` в `era-stack.sh` и в `image` сервиса `analyst` в `stack.yaml`, сейчас `0.12.0-rc1`). Выпуск 0.11.0 — тот же образ, что rc2 и rc3 (digest `sha256:8002ea904e50…`), под тегом `0.11.0-ga`: тег `0.11.0` занят образом rc1, и на узле, где ставили rc1, `build` с этим тегом не собрал бы новый образ.
+`./era-stack.sh build` кладёт образ в реестр стенда как `127.0.0.1:5000/era/analyst:<тег>` (тег — в `build_analyst` в `era-stack.sh` и в `image` сервиса `analyst` в `stack.yaml`, сейчас `0.12.0-ga`). Выпуск 0.12.0 — тот же образ, что rc1 и rc2 (отпечаток `dd8d2bdf7297efd7`), под тегом `0.12.0-ga`; тег `0.12.0-rc1` в реестре остаётся. Тег по умолчанию в `build.sh` и `ERA_ANALYST_VERSION` в `Dockerfile` остались `0.12.0-rc1`: оба файла входят в отпечаток, и их правка дала бы новый отпечаток, то есть другой образ. Выпуск 0.11.0 — тот же образ, что rc2 и rc3 (digest `sha256:8002ea904e50…`), под тегом `0.11.0-ga`: тег `0.11.0` занят образом rc1, и на узле, где ставили rc1, `build` с этим тегом не собрал бы новый образ.
 
 С 0.12.0 тег образа неизменяем и это проверяется автоматически. Образ несёт метку `era.analyst.source` — отпечаток исходников (`build.sh --fingerprint`: `Dockerfile`, `build.sh`, `builder/`, `overlay/`, `patches/`, `i18n/`, `branding/` и тег Metabase), а `build` перед сборкой:
 
@@ -115,7 +115,7 @@ stand/analyst/publish-public.sh v0.12.0 <коммит>   # тег стенда �
 | `MB_ERA_HIDE_UPSELLS` | `ERA_ANALYST_HIDE_UPSELLS` (`true`) | скрыть рекламу платных функций Metabase, раздел «Реклама платных функций» ниже (по умолчанию в коде `false` — как в штатной OSS) |
 | `MB_ERA_HTTP_LOG_LEVEL` | `ERA_ANALYST_HTTP_LOG_LEVEL` (`DEBUG`) | уровень журнала запросов `metabase.server.middleware.log` (`log4j2.xml`), раздел «Логи и проверки здоровья» |
 | `MB_ERA_LOG_HEALTHCHECKS` | `ERA_ANALYST_LOG_HEALTHCHECKS` (`false`) | `true` — писать в журнал и успешные проверки здоровья `GET /api/health` (диагностика) |
-| `MB_ERA_SYNC_LOG_LEVEL` | `ERA_ANALYST_SYNC_LOG_LEVEL` (`WARN`) | 0.12.0-rc2: уровень логгеров синхронизации метаданных и поиска (`log4j2.xml`), раздел «Логи и проверки здоровья» |
+| `MB_ERA_SYNC_LOG_LEVEL` | `ERA_ANALYST_SYNC_LOG_LEVEL` (`WARN`) | 0.12.0: уровень логгеров синхронизации метаданных и поиска (`log4j2.xml`), раздел «Логи и проверки здоровья» |
 
 Остальные параметры Metabase — штатные `MB_*`: база приложения (`MB_DB_*`, пароль `era_analyst_db_password`), `MB_ENCRYPTION_SECRET_KEY` (`era_analyst_encryption_key`, после первого запуска не менять — иначе не расшифруются параметры подключений), `MB_SITE_URL`, `MB_SITE_NAME=ERA Analyst`, `MB_SITE_LOCALE=ru`; проверка обновлений и анонимная статистика выключены.
 
@@ -237,7 +237,7 @@ Healthcheck сервиса `analyst` (`curl http://127.0.0.1:3000/api/health` к
 - На логгере — `RegexFilter` (`onMatch=DENY`, `onMismatch=NEUTRAL`): отбрасывается сообщение `GET /api/health 2xx`, перед словами допускаются ANSI-коды цвета `ESC[…m` (при `MB_COLORIZE_LOGS=true` Metabase окрашивает строку целиком: `ESC[32mGET /api/health 200 …ESC[0m`). `/api/health` с кодом 503 (Metabase ещё запускается, уровень ERROR), 4xx и любые другие запросы остаются.
 - `ERA_ANALYST_HTTP_LOG_LEVEL` (`MB_ERA_HTTP_LOG_LEVEL`, в файле `${env:MB_ERA_HTTP_LOG_LEVEL:-DEBUG}`) — уровень журнала запросов. `DEBUG` — как в штатной Metabase: успешные запросы и ответы 400–402 на DEBUG, 403–499 на WARN, 5xx на ERROR. `INFO` убирает строки DEBUG (успешные запросы и 400–402), остаются 403–499 и 5xx. Остальные логгеры не меняются.
 - `ERA_ANALYST_LOG_HEALTHCHECKS=true` (`MB_ERA_LOG_HEALTHCHECKS`) — фильтр не создаётся (штатный арбитр log4j2 `EnvironmentArbiter` внутри `<Select>`), успешные проверки снова пишутся на DEBUG. Значение сравнивается точно: только `true` в нижнем регистре.
-- `ERA_ANALYST_SYNC_LOG_LEVEL` (0.12.0-rc2, `MB_ERA_SYNC_LOG_LEVEL`, в файле `${env:MB_ERA_SYNC_LOG_LEVEL:-WARN}`) — уровень логгеров `metabase.sync` (`sync.util`, `sync.analyze`, `sync.sync-metadata.*`, `sync.field-values`), `metabase.analyze` (`analyze.fingerprint`), `metabase.search.core` и `metabase.search.appdb.index`. `WARN` (по умолчанию) — без плановых INFO-строк ежечасной синхронизации и анализа БД и переиндексации поиска: «STARTING/FINISHED step…», «Fingerprinting N fields…», прогресс «Analyzed […]», около 80 строк в час на демо-стенде и около 180 в первый час после установки. WARN и ERROR этих логгеров остаются. `INFO` — как в штатной Metabase, `DEBUG` — диагностика. Сама синхронизация не меняется.
+- `ERA_ANALYST_SYNC_LOG_LEVEL` (0.12.0, `MB_ERA_SYNC_LOG_LEVEL`, в файле `${env:MB_ERA_SYNC_LOG_LEVEL:-WARN}`) — уровень логгеров `metabase.sync` (`sync.util`, `sync.analyze`, `sync.sync-metadata.*`, `sync.field-values`), `metabase.analyze` (`analyze.fingerprint`), `metabase.search.core` и `metabase.search.appdb.index`. `WARN` (по умолчанию) — без плановых INFO-строк ежечасной синхронизации и анализа БД и переиндексации поиска: «STARTING/FINISHED step…», «Fingerprinting N fields…», прогресс «Analyzed […]», около 80 строк в час на демо-стенде и около 180 в первый час после установки. WARN и ERROR этих логгеров остаются. `INFO` — как в штатной Metabase, `DEBUG` — диагностика. Сама синхронизация не меняется.
 
 Значения меняются в `era.env` и применяются `./era-stack.sh up` (Analyst перезапускается).
 
