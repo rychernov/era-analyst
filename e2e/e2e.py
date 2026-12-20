@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ERA Analyst 0.12.0: сквозная проверка входа через ERA Guardian на работающем стенде.
+"""ERA Analyst 0.12.0-rc2: сквозная проверка входа через ERA Guardian на работающем стенде.
 
 Нужны Python 3.10+ и Playwright (`pip install playwright && playwright install chromium`),
 браузер должен открывать https://analyst.<домен>/ (на сервере проверки - через SSH-туннель
@@ -21,8 +21,10 @@ secrets/era_ldap_demo_password).
      из analyst-init): IIvanov и PPetrov видят каждый свой логин и email; подмена значения через API
      (параметр запроса и значение по умолчанию в ad-hoc SQL) не проходит; при включённом кеше
      повторный запрос возвращает свой результат из кеша, а другой пользователь чужого кеша не получает;
-     публичная ссылка на такой вопрос отказывает с сообщением на русском. Кеш и публичный доступ
-     возвращаются в исходное состояние.
+     у пользователя без сохранённого логина ERA Guardian (не входил после обновления; e2e убирает
+     era_login из login_attributes PPetrov через API администратора) вопрос отказывает с понятной
+     ошибкой, после повторного входа значения снова свои; публичная ссылка на такой вопрос отказывает
+     с сообщением на русском. Кеш и публичный доступ возвращаются в исходное состояние.
 Код возврата 0 - все проверки прошли.
 """
 import argparse
@@ -79,8 +81,11 @@ async def card_id(pg, name):
     return next((c["id"] for c in cards if c.get("name") == name and not c.get("archived")), None)
 
 
-async def cached_run(pg, path, tries=6):
-    """Повтор вопроса, пока ответ не придёт из кеша: Metabase сохраняет результат в кеш после ответа."""
+async def cached_run(pg, path, tries=20):
+    """Повтор вопроса, пока ответ не придёт из кеша: Metabase сохраняет результат в кеш после ответа.
+    Стратегия ttl считает срок по среднему времени выполнения; у запроса, который ещё ни разу
+    не выполнялся (чистая установка), Metabase записывает среднее с задержкой около 10 с, и до
+    этого результат в кеш не попадает. Поэтому ждём до 30 с."""
     r = None
     for _ in range(tries):
         await pg.wait_for_timeout(1500)
@@ -96,6 +101,7 @@ SPOOF = [{"id": "era-era_user_login", "type": "category", "value": "iivanov",
           "target": ["variable", ["template-tag", {"id": "era-era_user_email"}]]}]
 RU_SPOOF = "передавать их значения в запросе нельзя"
 RU_PUBLIC = "не работает по публичной ссылке"
+RU_NO_LOGIN = "пока неизвестен: выйдите и один раз войдите"
 
 
 async def current_user_checks(new, analyst):
@@ -160,6 +166,27 @@ async def current_user_checks(new, analyst):
         r = await api(usr, f"/api/card/{tasks_card}/query", "POST", "{}")
         check("0.12: PPetrov: «Мои задачи» выполняется", body(r).get("status") == "completed",
               f"задач: {len(rows_of(r) or [])}")
+
+        # «не входил после обновления»: логина ERA Guardian в login_attributes нет (как у пользователя,
+        # который вошёл последний раз до 0.12.0) - понятная ошибка; после повторного входа - свои значения
+        uid = body(await api(usr, "/api/user/current")).get("id")
+        attrs = body(await api(adm, f"/api/user/{uid}")).get("login_attributes") or {}
+        await api(adm, f"/api/user/{uid}", "PUT", json.dumps(
+            {"login_attributes": {k: v for k, v in attrs.items() if k != "era_login"}}))
+        cleared = "era_login" not in (body(await api(adm, f"/api/user/{uid}")).get("login_attributes") or {})
+        r = await api(usr, q, "POST", "{}")
+        check("0.12: PPetrov не входил после обновления - понятная ошибка",
+              cleared and body(r).get("status") == "failed" and RU_NO_LOGIN in (body(r).get("error") or "")
+              and "ppetrov" not in r["body"],
+              f"cleared={cleared}, " + (body(r).get("error") or r["body"])[:120])
+        await cb.close()
+        cb = await new()
+        usr = await sso_login(cb, analyst + "/", "PPetrov")
+        r = await api(usr, q, "POST", "{}")
+        check("0.12: PPetrov после повторного входа видит свой логин и email",
+              rows_of(r) == [["ppetrov", "petrov@corp.example.com"]]
+              and (body(await api(adm, f"/api/user/{uid}")).get("login_attributes") or {}).get("era_login") == "ppetrov",
+              str(rows_of(r)) if rows_of(r) else r["body"][:120])
 
         share = body(await api(adm, "/api/setting/enable-public-sharing"))
         await api(adm, "/api/setting/enable-public-sharing", "PUT", json.dumps({"value": True}))
