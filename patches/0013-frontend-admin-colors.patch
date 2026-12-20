@@ -1,0 +1,30 @@
+diff --git a/frontend/src/metabase/admin/people/colors.ts b/frontend/src/metabase/admin/people/colors.ts
+index bf7d3680..687ff2b0 100644
+--- a/frontend/src/metabase/admin/people/colors.ts
++++ b/frontend/src/metabase/admin/people/colors.ts
+@@ -2,7 +2,10 @@ import { color } from "metabase/ui/colors";
+ import type { GroupId, User } from "metabase-types/api";
+ 
+ export const userToColor = (user: User) => {
+-  return user.is_superuser ? color("accent2") : color("core-brand");
++  // ERA Analyst: администраторы - цвет шапки админки (брендбук ERA), а не фиолетовый accent2
++  return user.is_superuser
++    ? "var(--mb-color-navbar-admin)"
++    : color("core-brand");
+ };
+ 
+ const groupColorPalette = [
+diff --git a/frontend/src/metabase/admin/people/components/GroupSummary.tsx b/frontend/src/metabase/admin/people/components/GroupSummary.tsx
+index fb378b08..a966e1b2 100644
+--- a/frontend/src/metabase/admin/people/components/GroupSummary.tsx
++++ b/frontend/src/metabase/admin/people/components/GroupSummary.tsx
+@@ -23,7 +23,8 @@ export const GroupSummary = ({
+   if (adminGroup && selectedGroupIds.includes(adminGroup.id)) {
+     return (
+       <Box component="span" {...props}>
+-        <Box component="span" c="core-filter">
++        {/* ERA Analyst: группа администраторов - цвет бренда вместо фиолетового core-filter */}
++        <Box component="span" c="core-brand" fw="bold">
+           {t`Admin`}
+         </Box>
+         {otherGroups.length > 0 && " " + t`and` + " "}

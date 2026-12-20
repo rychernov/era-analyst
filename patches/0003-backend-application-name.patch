@@ -1,0 +1,14 @@
+diff --git a/src/metabase/appearance/settings.clj b/src/metabase/appearance/settings.clj
+index 995396c9..66bdf052 100644
+--- a/src/metabase/appearance/settings.clj
++++ b/src/metabase/appearance/settings.clj
+@@ -21,7 +21,8 @@
+   :type       :string
+   :audit      :getter
+   :feature    :whitelabel
+-  :default    "Metabase")
++  ;; ERA Analyst: имя приложения в заголовке вкладки и письмах; «Powered by Metabase» остаётся в интерфейсе
++  :default    "ERA Analyst")
+ 
+ (defsetting site-name
+   (deferred-tru "The name used for this instance of {0}."

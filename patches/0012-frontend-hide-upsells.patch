@@ -1,0 +1,929 @@
+diff --git a/frontend/src/metabase/admin/ai/AISettingsPage.tsx b/frontend/src/metabase/admin/ai/AISettingsPage.tsx
+index ae76c5b2..fdd3becc 100644
+--- a/frontend/src/metabase/admin/ai/AISettingsPage.tsx
++++ b/frontend/src/metabase/admin/ai/AISettingsPage.tsx
+@@ -6,6 +6,7 @@ import { Link } from "metabase/common/components/Link";
+ import { LoadingAndErrorWrapper } from "metabase/common/components/LoadingAndErrorWrapper";
+ import { UpsellGem } from "metabase/common/components/upsells/components/UpsellGem";
+ import { useDocsUrl } from "metabase/common/hooks";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import { useListMetabotsQuery } from "metabase/metabot";
+ import { FIXED_METABOT_IDS } from "metabase/metabot/constants";
+ import {
+@@ -180,18 +181,21 @@ function MetabotSettingsSection({
+           >
+             {t`Internal`}
+           </Tabs.Tab>
+-          <Tabs.Tab
+-            renderRoot={(props) => (
+-              <Link
+-                {...props}
+-                to={getMetabotTabPath(FIXED_METABOT_IDS.EMBEDDED)}
+-              />
+-            )}
+-            value={String(FIXED_METABOT_IDS.EMBEDDED)}
+-            rightSection={!hasEmbedding && <UpsellGem.New size={14} />}
+-          >
+-            {t`Embedded`}
+-          </Tabs.Tab>
++          {/* ERA Analyst: без встраивания вкладка - реклама, скрыта флагом MB_ERA_HIDE_UPSELLS */}
++          {(hasEmbedding || !isEraUpsellsHidden()) && (
++            <Tabs.Tab
++              renderRoot={(props) => (
++                <Link
++                  {...props}
++                  to={getMetabotTabPath(FIXED_METABOT_IDS.EMBEDDED)}
++                />
++              )}
++              value={String(FIXED_METABOT_IDS.EMBEDDED)}
++              rightSection={!hasEmbedding && <UpsellGem.New size={14} />}
++            >
++              {t`Embedded`}
++            </Tabs.Tab>
++          )}
+         </Tabs.List>
+       </Tabs>
+ 
+diff --git a/frontend/src/metabase/admin/embedding/components/EmbeddingNav.tsx b/frontend/src/metabase/admin/embedding/components/EmbeddingNav.tsx
+index 645d0620..11072239 100644
+--- a/frontend/src/metabase/admin/embedding/components/EmbeddingNav.tsx
++++ b/frontend/src/metabase/admin/embedding/components/EmbeddingNav.tsx
+@@ -7,6 +7,7 @@ import {
+ } from "metabase/admin/components/AdminNav";
+ import { UpsellGem } from "metabase/common/components/upsells/components/UpsellGem";
+ import { useHasTokenFeature } from "metabase/common/hooks";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import { useLocation } from "metabase/router";
+ import { Divider, Flex, Stack } from "metabase/ui";
+ 
+@@ -53,16 +54,19 @@ export function EmbeddingNav() {
+           icon="shield_outline"
+         />
+ 
+-        <EmbeddingNavItem
+-          path="/admin/embedding/themes"
+-          label={
+-            <Flex gap="sm" align="center">
+-              <span>{t`Themes`}</span>
+-              {!hasSimpleEmbedding && <UpsellGem />}
+-            </Flex>
+-          }
+-          icon="palette"
+-        />
++        {/* ERA Analyst: без платной функции «Темы» - реклама, скрыта флагом MB_ERA_HIDE_UPSELLS */}
++        {(hasSimpleEmbedding || !isEraUpsellsHidden()) && (
++          <EmbeddingNavItem
++            path="/admin/embedding/themes"
++            label={
++              <Flex gap="sm" align="center">
++                <span>{t`Themes`}</span>
++                {!hasSimpleEmbedding && <UpsellGem />}
++              </Flex>
++            }
++            icon="palette"
++          />
++        )}
+       </Stack>
+     </AdminNavWrapper>
+   );
+diff --git a/frontend/src/metabase/admin/people/selectors.ts b/frontend/src/metabase/admin/people/selectors.ts
+index e7a4490a..01646e11 100644
+--- a/frontend/src/metabase/admin/people/selectors.ts
++++ b/frontend/src/metabase/admin/people/selectors.ts
+@@ -2,6 +2,7 @@ import { createSelector } from "@reduxjs/toolkit";
+ 
+ import { ACTIVE_USERS_NUDGE_THRESHOLD } from "metabase/admin/people/constants";
+ import { getUserIsAdmin } from "metabase/current-user";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import type { State } from "metabase/redux/store";
+ import { getSetting, hasAnySsoFeature } from "metabase/settings";
+ import type { EnterpriseSettingKey, User } from "metabase-types/api";
+@@ -65,6 +66,10 @@ export const shouldShowTenantsUpsell = createSelector(
+     const hasEmbeddingSetupSignal =
+       Boolean(wasEmbeddingAutoenabled) || embeddingHomepage === "visible";
+ 
++    // ERA Analyst: реклама платных функций скрыта флагом MB_ERA_HIDE_UPSELLS
++    if (isEraUpsellsHidden()) {
++      return false;
++    }
+     return hasEmbeddingSetupSignal && !tokenFeatures?.tenants;
+   },
+ );
+diff --git a/frontend/src/metabase/admin/routes.tsx b/frontend/src/metabase/admin/routes.tsx
+index 57f9faca..0548cd5d 100644
+--- a/frontend/src/metabase/admin/routes.tsx
++++ b/frontend/src/metabase/admin/routes.tsx
+@@ -8,6 +8,7 @@ import { UserPasswordResetModal } from "metabase/admin/people/containers/UserPas
+ import { UserSuccessModal } from "metabase/admin/people/containers/UserSuccessModal";
+ import { getRoutes as getAdminPermissionsRoutes } from "metabase/admin/permissions/routes";
+ import { modalRoute } from "metabase/common/components/ModalRoute";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import {
+   PLUGIN_ADMIN_USER_MENU_ROUTES,
+   PLUGIN_AI_CONTROLS,
+@@ -228,6 +229,8 @@ export const getRoutes = (
+ ) => {
+   const state = store.getState();
+   const hasSimpleEmbedding = getTokenFeature(state, "embedding_simple");
++  // ERA Analyst: страницы-заглушки платных функций скрыты флагом MB_ERA_HIDE_UPSELLS
++  const hideUpsells = isEraUpsellsHidden();
+ 
+   return (
+     <Route path="/admin" element={<CanAccessSettings />}>
+@@ -306,18 +309,20 @@ export const getRoutes = (
+             </Route>
+ 
+             {/* Tenants */}
+-            <Route
+-              path="tenants"
+-              element={createElement(createTenantsRouteGuard())}
+-            >
+-              {PLUGIN_TENANTS.tenantsRoutes ?? (
+-                <>
+-                  <Route index lazy={upsellTenants} />
+-                  <Route path="groups" lazy={upsellTenants} />
+-                  <Route path="people" lazy={upsellTenants} />
+-                </>
+-              )}
+-            </Route>
++            {(PLUGIN_TENANTS.tenantsRoutes || !hideUpsells) && (
++              <Route
++                path="tenants"
++                element={createElement(createTenantsRouteGuard())}
++              >
++                {PLUGIN_TENANTS.tenantsRoutes ?? (
++                  <>
++                    <Route index lazy={upsellTenants} />
++                    <Route path="groups" lazy={upsellTenants} />
++                    <Route path="people" lazy={upsellTenants} />
++                  </>
++                )}
++              </Route>
++            )}
+ 
+             <Route path="" lazy={peopleListing}>
+               {modalRoute("new", NewUserModal, { noWrap: true })}
+@@ -360,8 +365,12 @@ export const getRoutes = (
+             )}
+ 
+             <Route path="security" lazy={embeddingSecuritySettings} />
+-            <Route path="themes" lazy={themeListing} />
+-            <Route path="themes/:themeId" lazy={themeEditor} />
++            {(hasSimpleEmbedding || !hideUpsells) && (
++              <>
++                <Route path="themes" lazy={themeListing} />
++                <Route path="themes/:themeId" lazy={themeEditor} />
++              </>
++            )}
+           </Route>
+         </Route>
+ 
+diff --git a/frontend/src/metabase/admin/settings/components/SettingsNav/CustomVisualizationsNav.tsx b/frontend/src/metabase/admin/settings/components/SettingsNav/CustomVisualizationsNav.tsx
+index a81328cb..3f4d7141 100644
+--- a/frontend/src/metabase/admin/settings/components/SettingsNav/CustomVisualizationsNav.tsx
++++ b/frontend/src/metabase/admin/settings/components/SettingsNav/CustomVisualizationsNav.tsx
+@@ -2,6 +2,7 @@ import { t } from "ttag";
+ 
+ import { UpsellGem } from "metabase/common/components/upsells/components";
+ import { useHasTokenFeature } from "metabase/common/hooks";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import { useLocation } from "metabase/router";
+ import { useSetting } from "metabase/settings";
+ import { Flex } from "metabase/ui";
+@@ -21,6 +22,11 @@ export const CustomVisualizationsNav = () => {
+     pathname.startsWith(Urls.customVizAdd()) ||
+     pathname.startsWith(Urls.customVizEdit(undefined));
+ 
++  // ERA Analyst: без платной функции раздел целиком реклама - скрыт флагом MB_ERA_HIDE_UPSELLS
++  if (!hasCustomVizAvailable && isEraUpsellsHidden()) {
++    return null;
++  }
++
+   return (
+     <SettingsNavItem
+       active={isManageVisualizationsActive && !hasSubNav ? true : undefined}
+diff --git a/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx b/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
+index 3d5866d8..08614a88 100644
+--- a/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
++++ b/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
+@@ -5,7 +5,10 @@ import { UpsellGem } from "metabase/common/components/upsells/components/UpsellG
+ import { useHasTokenFeature } from "metabase/common/hooks";
+ import { getUserIsAdmin } from "metabase/current-user";
+ import { PoweredByMetabase } from "metabase/era/components/PoweredByMetabase";
+-import { isEraGuardianEnabled } from "metabase/era/settings";
++import {
++  isEraGuardianEnabled,
++  isEraUpsellsHidden,
++} from "metabase/era/settings";
+ import {
+   PLUGIN_DATA_APPS,
+   PLUGIN_REMOTE_SYNC,
+@@ -36,6 +39,11 @@ export function SettingsNav() {
+   const isPro = isProPlan(getPlan(tokenFeatures));
+   const { isEnabled: isSecurityCenterEnabled, SecurityCenterPromoCard } =
+     PLUGIN_SECURITY_CENTER;
++  // ERA Analyst: разделы, которые в OSS целиком реклама, скрыты флагом MB_ERA_HIDE_UPSELLS
++  const hideUpsells = isEraUpsellsHidden();
++  const showAppearance = hasWhitelabel || !hideUpsells;
++  const showLicense = !hideUpsells;
++  const showCloud = hasHosting || !hideUpsells;
+ 
+   return (
+     <AdminNavWrapper>
+@@ -55,7 +63,10 @@ export function SettingsNav() {
+         <SettingsNavItem path="authentication/api-keys" label={t`API keys`} />
+         {/* ERA Analyst: вход через Google закрыт, пока настроен вход через ERA Guardian */}
+         {!isEraGuardianEnabled() && (
+-          <SettingsNavItem path="authentication/google" label={t`Google auth`} />
++          <SettingsNavItem
++            path="authentication/google"
++            label={t`Google auth`}
++          />
+         )}
+         <SettingsNavItem path="authentication/ldap" label="LDAP" />
+         {hasSaml && <SettingsNavItem path="authentication/saml" label="SAML" />}
+@@ -65,7 +76,7 @@ export function SettingsNav() {
+       <SettingsNavItem path="domains" label={t`Domains`} icon="globe" />
+       {PLUGIN_REMOTE_SYNC.isEnabled ? (
+         <PLUGIN_REMOTE_SYNC.LibraryNav />
+-      ) : !isPro ? (
++      ) : !isPro && !hideUpsells ? (
+         <SettingsNavItem
+           path="remote-sync"
+           label={
+@@ -94,31 +105,33 @@ export function SettingsNav() {
+           the nav item (and its upsell gem) shows without the token feature */}
+       {isAdmin && PLUGIN_DATA_APPS.isEnabled && <DataAppsNav />}
+       <SettingsNavItem path="maps" label={t`Maps`} icon="map" />
+-      <SettingsNavItem
+-        path={!hasWhitelabel ? "whitelabel" : undefined}
+-        folderPattern="whitelabel"
+-        label={
+-          <Flex gap="sm" align="center">
+-            <span>{t`Appearance`}</span>
+-            {!hasWhitelabel && <UpsellGem />}
+-          </Flex>
+-        }
+-        icon="palette"
+-      >
+-        {hasWhitelabel && [
+-          // using an array so that child path detection can access them as direct children
+-          <SettingsNavItem
+-            key="branding"
+-            path="whitelabel/branding"
+-            label={t`Branding`}
+-          />,
+-          <SettingsNavItem
+-            key="conceal"
+-            path="whitelabel/conceal-metabase"
+-            label={t`Conceal Metabase`}
+-          />,
+-        ]}
+-      </SettingsNavItem>
++      {showAppearance && (
++        <SettingsNavItem
++          path={!hasWhitelabel ? "whitelabel" : undefined}
++          folderPattern="whitelabel"
++          label={
++            <Flex gap="sm" align="center">
++              <span>{t`Appearance`}</span>
++              {!hasWhitelabel && <UpsellGem />}
++            </Flex>
++          }
++          icon="palette"
++        >
++          {hasWhitelabel && [
++            // using an array so that child path detection can access them as direct children
++            <SettingsNavItem
++              key="branding"
++              path="whitelabel/branding"
++              label={t`Branding`}
++            />,
++            <SettingsNavItem
++              key="conceal"
++              path="whitelabel/conceal-metabase"
++              label={t`Conceal Metabase`}
++            />,
++          ]}
++        </SettingsNavItem>
++      )}
+       <NavDivider />
+       <SettingsNavItem path="uploads" label={t`Uploads`} icon="upload" />
+       {/* Python Runner settings are managed by Metabase Cloud for hosted instances */}
+@@ -134,18 +147,22 @@ export function SettingsNav() {
+         label={t`Public sharing`}
+         icon="share"
+       />
+-      <NavDivider />
+-      <SettingsNavItem path="license" label={t`License`} icon="store" />
+-      <SettingsNavItem
+-        path="cloud"
+-        label={
+-          <Flex gap="sm" align="center">
+-            <span>{t`Cloud`}</span>
+-            {!hasHosting && <UpsellGem />}
+-          </Flex>
+-        }
+-        icon="cloud"
+-      />
++      {(showLicense || showCloud) && <NavDivider />}
++      {showLicense && (
++        <SettingsNavItem path="license" label={t`License`} icon="store" />
++      )}
++      {showCloud && (
++        <SettingsNavItem
++          path="cloud"
++          label={
++            <Flex gap="sm" align="center">
++              <span>{t`Cloud`}</span>
++              {!hasHosting && <UpsellGem />}
++            </Flex>
++          }
++          icon="cloud"
++        />
++      )}
+       {isSecurityCenterEnabled && (
+         <Box
+           pos="sticky"
+diff --git a/frontend/src/metabase/admin/settingsRoutes.tsx b/frontend/src/metabase/admin/settingsRoutes.tsx
+index 1544c991..4be866d9 100644
+--- a/frontend/src/metabase/admin/settingsRoutes.tsx
++++ b/frontend/src/metabase/admin/settingsRoutes.tsx
+@@ -2,11 +2,15 @@ import type { Store } from "@reduxjs/toolkit";
+ 
+ import { NotFound } from "metabase/common/components/ErrorPages";
+ import { EraGoogleAuthDisabled } from "metabase/era/components/EraGoogleAuthDisabled";
+-import { isEraGuardianEnabled } from "metabase/era/settings";
++import {
++  isEraGuardianEnabled,
++  isEraUpsellsHidden,
++} from "metabase/era/settings";
+ import {
+   PLUGIN_AUTH_PROVIDERS,
+   PLUGIN_DATA_APPS,
+   PLUGIN_MULTI_FACTOR_AUTH,
++  PLUGIN_REMOTE_SYNC,
+   PLUGIN_TRANSFORMS_PYTHON,
+ } from "metabase/plugins";
+ import type { State } from "metabase/redux/store";
+@@ -191,6 +195,13 @@ export const getSettingsRoutes = (
+     store.getState(),
+     "custom-viz-plugin-dev-mode-enabled",
+   );
++  // ERA Analyst: страницы, которые в OSS целиком реклама, скрыты флагом MB_ERA_HIDE_UPSELLS:
++  // прямой URL попадает на штатную 404 внутри настроек (маршрут "*").
++  const tokenFeatures = (getSetting(store.getState(), "token-features") ??
++    {}) as Record<string, boolean | undefined>;
++  const hideUpsells = isEraUpsellsHidden();
++  const showUpsellPage = (feature?: string) =>
++    !hideUpsells || (feature != null && tokenFeatures[feature] === true);
+ 
+   return (
+     <Route lazy={settingsLayout}>
+@@ -237,21 +248,25 @@ export const getSettingsRoutes = (
+         lazy={PLUGIN_AUTH_PROVIDERS.settingsOIDCForm}
+       />
+       <Route path="domains" lazy={domainsSettings} />
+-      <Route path="remote-sync" lazy={remoteSyncSettings} />
++      {(PLUGIN_REMOTE_SYNC.isEnabled || showUpsellPage()) && (
++        <Route path="remote-sync" lazy={remoteSyncSettings} />
++      )}
+       <Route path="maps" lazy={mapsSettings} />
+       <Route path="localization" lazy={localizationSettings} />
+-      <Route
+-        path="custom-visualizations"
+-        /* do not allow users with "Settings access" permissions to access custom viz pages */
+-        element={<IsAdmin />}
+-      >
+-        <Route index lazy={customVisualizationsManage} />
+-        <Route path="new" lazy={customVisualizationsForm} />
+-        <Route path="edit/:id" lazy={customVisualizationsForm} />
+-        {devModeEnabled && (
+-          <Route path="development" lazy={customVisualizationsDevelopment} />
+-        )}
+-      </Route>
++      {showUpsellPage("custom-viz-available") && (
++        <Route
++          path="custom-visualizations"
++          /* do not allow users with "Settings access" permissions to access custom viz pages */
++          element={<IsAdmin />}
++        >
++          <Route index lazy={customVisualizationsManage} />
++          <Route path="new" lazy={customVisualizationsForm} />
++          <Route path="edit/:id" lazy={customVisualizationsForm} />
++          {devModeEnabled && (
++            <Route path="development" lazy={customVisualizationsDevelopment} />
++          )}
++        </Route>
++      )}
+       {/* TODO(v65): data apps launch in v65 — drop the isEnabled gate then so the
+           page shows the upsell without the token feature instead of 404ing */}
+       {PLUGIN_DATA_APPS.isEnabled && (
+@@ -271,15 +286,22 @@ export const getSettingsRoutes = (
+         lazy={PLUGIN_TRANSFORMS_PYTHON.pythonRunnerSettingsPage}
+       />
+       <Route path="public-sharing" lazy={publicSharingSettings} />
+-      <Route path="license" lazy={licenseSettings} />
+-      <Route path="appearance" lazy={appearanceSettings()} />
+-      <Route path="whitelabel" lazy={appearanceSettings("branding")} />
+-      <Route path="whitelabel/branding" lazy={appearanceSettings("branding")} />
+-      <Route
+-        path="whitelabel/conceal-metabase"
+-        lazy={appearanceSettings("conceal-metabase")}
+-      />
+-      <Route path="cloud" lazy={cloudSettings} />
++      {showUpsellPage() && <Route path="license" lazy={licenseSettings} />}
++      {showUpsellPage("whitelabel") && (
++        <>
++          <Route path="appearance" lazy={appearanceSettings()} />
++          <Route path="whitelabel" lazy={appearanceSettings("branding")} />
++          <Route
++            path="whitelabel/branding"
++            lazy={appearanceSettings("branding")}
++          />
++          <Route
++            path="whitelabel/conceal-metabase"
++            lazy={appearanceSettings("conceal-metabase")}
++          />
++        </>
++      )}
++      {showUpsellPage("hosting") && <Route path="cloud" lazy={cloudSettings} />}
+       <Route path="*" element={<NotFound />} />
+     </Route>
+   );
+diff --git a/frontend/src/metabase/common/components/upsells/components/UpsellBannerDismissible.tsx b/frontend/src/metabase/common/components/upsells/components/UpsellBannerDismissible.tsx
+index 7fec3cd0..4f3400a3 100644
+--- a/frontend/src/metabase/common/components/upsells/components/UpsellBannerDismissible.tsx
++++ b/frontend/src/metabase/common/components/upsells/components/UpsellBannerDismissible.tsx
+@@ -1,4 +1,5 @@
+ import { UserHasSeen } from "metabase/common/components/UserHasSeen/UserHasSeen";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ 
+ export type DismissibleProps = {
+   dismissible: boolean;
+@@ -22,6 +23,11 @@ export function UpsellWrapperDismissible<Props>(
+   const MaybeWrappedComponent = (
+     props: Props & UpsellWrapperDismissibleProps,
+   ) => {
++    // ERA Analyst: реклама платных функций скрыта флагом MB_ERA_HIDE_UPSELLS
++    if (isEraUpsellsHidden()) {
++      return null;
++    }
++
+     if (!props.dismissible) {
+       return <Component {...props} />;
+     }
+diff --git a/frontend/src/metabase/common/components/upsells/components/UpsellCardContent.tsx b/frontend/src/metabase/common/components/upsells/components/UpsellCardContent.tsx
+index 5ebadb75..c2c924f2 100644
+--- a/frontend/src/metabase/common/components/upsells/components/UpsellCardContent.tsx
++++ b/frontend/src/metabase/common/components/upsells/components/UpsellCardContent.tsx
+@@ -9,6 +9,7 @@ import {
+   trackUpsellViewed,
+ } from "metabase/common/components/upsells/components/analytics";
+ import { getUserIsAdmin } from "metabase/current-user";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import { useSelector } from "metabase/redux";
+ import { getStoreUsers } from "metabase/selectors/store-users";
+ import { useSetting } from "metabase/settings";
+@@ -33,7 +34,11 @@ export type UpsellCardContentProps = UpsellCardLeftColumnContentProps & {
+   variant?: "image-full-height" | "image-card";
+ };
+ 
+-export const UpsellCardContent = ({
++// ERA Analyst: реклама платных функций скрыта флагом MB_ERA_HIDE_UPSELLS
++export const UpsellCardContent = (props: UpsellCardContentProps) =>
++  isEraUpsellsHidden() ? null : <UpsellCardContentBody {...props} />;
++
++const UpsellCardContentBody = ({
+   campaign,
+   location,
+   title,
+diff --git a/frontend/src/metabase/common/components/upsells/components/UpsellGem.tsx b/frontend/src/metabase/common/components/upsells/components/UpsellGem.tsx
+index 1b6611cd..c0ebde02 100644
+--- a/frontend/src/metabase/common/components/upsells/components/UpsellGem.tsx
++++ b/frontend/src/metabase/common/components/upsells/components/UpsellGem.tsx
+@@ -1,26 +1,30 @@
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import { Icon, type IconProps } from "metabase/ui";
+ 
+ import S from "./UpsellGem.module.css";
+ 
+-const _UpsellGem = (props: Omit<IconProps, "name" | "color">) => (
+-  <Icon
+-    data-testid="upsell-gem"
+-    size={16}
+-    name="gem"
+-    className={S.UpsellGem}
+-    {...props}
+-  />
+-);
++// ERA Analyst: значки платных функций скрыты флагом MB_ERA_HIDE_UPSELLS
++const _UpsellGem = (props: Omit<IconProps, "name" | "color">) =>
++  isEraUpsellsHidden() ? null : (
++    <Icon
++      data-testid="upsell-gem"
++      size={16}
++      name="gem"
++      className={S.UpsellGem}
++      {...props}
++    />
++  );
+ 
+-const UpsellGemNew = (props: Omit<IconProps, "name" | "color">) => (
+-  <Icon
+-    data-testid="upsell-gem"
+-    size={16}
+-    name="gem"
+-    className={S.UpsellGemNew}
+-    {...props}
+-  />
+-);
++const UpsellGemNew = (props: Omit<IconProps, "name" | "color">) =>
++  isEraUpsellsHidden() ? null : (
++    <Icon
++      data-testid="upsell-gem"
++      size={16}
++      name="gem"
++      className={S.UpsellGemNew}
++      {...props}
++    />
++  );
+ 
+ export const UpsellGem = Object.assign(_UpsellGem, {
+   New: UpsellGemNew,
+diff --git a/frontend/src/metabase/common/components/upsells/components/UpsellWrapper.tsx b/frontend/src/metabase/common/components/upsells/components/UpsellWrapper.tsx
+index 15f24bfe..5cb947a0 100644
+--- a/frontend/src/metabase/common/components/upsells/components/UpsellWrapper.tsx
++++ b/frontend/src/metabase/common/components/upsells/components/UpsellWrapper.tsx
+@@ -1,4 +1,5 @@
+ import { getUserIsAdmin } from "metabase/current-user";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import { useSelector } from "metabase/redux";
+ 
+ /**
+@@ -10,7 +11,8 @@ export function UpsellWrapper<Props extends object>(
+   const WrappedComponent = (props: Props) => {
+     const isAdmin = useSelector(getUserIsAdmin);
+ 
+-    if (!isAdmin) {
++    // ERA Analyst: реклама платных функций скрыта флагом MB_ERA_HIDE_UPSELLS
++    if (!isAdmin || isEraUpsellsHidden()) {
+       return null;
+     }
+ 
+diff --git a/frontend/src/metabase/data-studio/app/pages/DataStudioLayout/DataStudioLayout.tsx b/frontend/src/metabase/data-studio/app/pages/DataStudioLayout/DataStudioLayout.tsx
+index 88198350..1fa80eba 100644
+--- a/frontend/src/metabase/data-studio/app/pages/DataStudioLayout/DataStudioLayout.tsx
++++ b/frontend/src/metabase/data-studio/app/pages/DataStudioLayout/DataStudioLayout.tsx
+@@ -8,6 +8,7 @@ import {
+   useUserKeyValue,
+ } from "metabase/current-user";
+ import { useDataStudioSettings } from "metabase/data-studio/settings/hooks";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import {
+   AreaLayout,
+   AreaTab,
+@@ -47,6 +48,11 @@ export function DataStudioLayout() {
+   const hasDependenciesFeature = useHasTokenFeature("dependencies");
+   const hasSchemaViewerFeature = useHasTokenFeature("schema-viewer");
+   const hasRemoteSyncFeature = useHasTokenFeature("remote_sync");
++  // ERA Analyst: вкладки платных функций (реклама) скрыты флагом MB_ERA_HIDE_UPSELLS
++  const hideUpsells = isEraUpsellsHidden();
++  const showLibrary = hasLibraryFeature || !hideUpsells;
++  const showSchemaViewer = hasSchemaViewerFeature || !hideUpsells;
++  const showDependencies = hasDependenciesFeature || !hideUpsells;
+ 
+   const isTransformsSetupComplete = useSetting("transforms-setup-complete");
+   const areTransformsEnabled = useSetting("transforms-enabled");
+@@ -96,19 +102,22 @@ export function DataStudioLayout() {
+       </AreaTabGroup>
+ 
+       <AreaTabGroup label={t`Library`} showLabel={isNavbarOpened}>
+-        <AreaTab
+-          label={t`Semantic layer`}
+-          icon="repository"
+-          to={Urls.dataStudioLibrary()}
+-          isSelected={currentTab === "library"}
+-          showLabel={isNavbarOpened}
+-          isGated={!hasLibraryFeature}
+-          rightSection={
+-            hasDirtyChanges && PLUGIN_REMOTE_SYNC.CollectionSyncStatusBadge ? (
+-              <PLUGIN_REMOTE_SYNC.CollectionSyncStatusBadge />
+-            ) : null
+-          }
+-        />
++        {showLibrary && (
++          <AreaTab
++            label={t`Semantic layer`}
++            icon="repository"
++            to={Urls.dataStudioLibrary()}
++            isSelected={currentTab === "library"}
++            showLabel={isNavbarOpened}
++            isGated={!hasLibraryFeature}
++            rightSection={
++              hasDirtyChanges &&
++              PLUGIN_REMOTE_SYNC.CollectionSyncStatusBadge ? (
++                <PLUGIN_REMOTE_SYNC.CollectionSyncStatusBadge />
++              ) : null
++            }
++          />
++        )}
+         <AreaTab
+           label={t`Glossary`}
+           icon="glossary"
+@@ -124,24 +133,30 @@ export function DataStudioLayout() {
+         />
+       </AreaTabGroup>
+ 
+-      <AreaTabGroup label={t`Tools`} showLabel={isNavbarOpened}>
+-        <AreaTab
+-          label={t`Schema viewer`}
+-          icon="network"
+-          to={Urls.dataStudioSchemaViewer()}
+-          isSelected={currentTab === "schema-viewer"}
+-          showLabel={isNavbarOpened}
+-          isGated={!hasSchemaViewerFeature}
+-        />
+-        <AreaTab
+-          label={t`Dependency graph`}
+-          icon="dependencies"
+-          to={Urls.dependencyGraph()}
+-          isSelected={currentTab === "dependencies"}
+-          showLabel={isNavbarOpened}
+-          isGated={!hasDependenciesFeature}
+-        />
+-      </AreaTabGroup>
++      {(showSchemaViewer || showDependencies) && (
++        <AreaTabGroup label={t`Tools`} showLabel={isNavbarOpened}>
++          {showSchemaViewer && (
++            <AreaTab
++              label={t`Schema viewer`}
++              icon="network"
++              to={Urls.dataStudioSchemaViewer()}
++              isSelected={currentTab === "schema-viewer"}
++              showLabel={isNavbarOpened}
++              isGated={!hasSchemaViewerFeature}
++            />
++          )}
++          {showDependencies && (
++            <AreaTab
++              label={t`Dependency graph`}
++              icon="dependencies"
++              to={Urls.dependencyGraph()}
++              isSelected={currentTab === "dependencies"}
++              showLabel={isNavbarOpened}
++              isGated={!hasDependenciesFeature}
++            />
++          )}
++        </AreaTabGroup>
++      )}
+     </>
+   );
+ 
+@@ -158,7 +173,7 @@ export function DataStudioLayout() {
+             onClose={() => setIsGitSettingsOpen(false)}
+           />
+         </>
+-      ) : (
++      ) : hideUpsells ? null : (
+         <AreaTab
+           label={t`Remote sync`}
+           icon="git_branch"
+diff --git a/frontend/src/metabase/data-studio/routes.tsx b/frontend/src/metabase/data-studio/routes.tsx
+index 10941584..48b42b34 100644
+--- a/frontend/src/metabase/data-studio/routes.tsx
++++ b/frontend/src/metabase/data-studio/routes.tsx
+@@ -1,9 +1,11 @@
+ import { NotFound } from "metabase/common/components/ErrorPages";
+ import { LoadingAndErrorWrapper } from "metabase/common/components/LoadingAndErrorWrapper";
+ import { canAccessDataModel, useUserKeyValue } from "metabase/current-user";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import {
+   PLUGIN_DEPENDENCIES,
+   PLUGIN_LIBRARY,
++  PLUGIN_REMOTE_SYNC,
+   PLUGIN_SCHEMA_VIEWER,
+ } from "metabase/plugins";
+ import { useSelector } from "metabase/redux";
+@@ -84,6 +86,9 @@ const schemaViewerUpsellPage = () =>
+   );
+ 
+ export function getDataStudioRoutes(IsAdmin: RouteComponent) {
++  // ERA Analyst: страницы-заглушки платных функций скрыты флагом MB_ERA_HIDE_UPSELLS:
++  // прямой URL попадает на штатную 404 внутри Data Studio (маршрут "*").
++  const showUpsellPages = !isEraUpsellsHidden();
+   return (
+     <>
+       {/* These redirects sit
+@@ -110,24 +115,26 @@ export function getDataStudioRoutes(IsAdmin: RouteComponent) {
+           {getDataStudioSettingsRoutes()}
+           {PLUGIN_LIBRARY.isEnabled ? (
+             PLUGIN_LIBRARY.getDataStudioLibraryRoutes(IsAdmin)
+-          ) : (
++          ) : showUpsellPages ? (
+             <Route path="library" lazy={libraryUpsellPage} />
+-          )}
++          ) : null}
+           {PLUGIN_DEPENDENCIES.isEnabled ? (
+             <Route path="dependencies" lazy={dependenciesSectionLayout}>
+               {PLUGIN_DEPENDENCIES.getDataStudioDependencyRoutes()}
+             </Route>
+-          ) : (
++          ) : showUpsellPages ? (
+             <Route path="dependencies" lazy={dependenciesUpsellPage} />
+-          )}
++          ) : null}
+           {PLUGIN_SCHEMA_VIEWER.isEnabled ? (
+             <Route path="schema-viewer">
+               {PLUGIN_SCHEMA_VIEWER.getDataStudioSchemaViewerRoutes()}
+             </Route>
+-          ) : (
++          ) : showUpsellPages ? (
+             <Route path="schema-viewer" lazy={schemaViewerUpsellPage} />
++          ) : null}
++          {(PLUGIN_REMOTE_SYNC.isEnabled || showUpsellPages) && (
++            <Route path="git-sync" lazy={gitSyncSectionLayout} />
+           )}
+-          <Route path="git-sync" lazy={gitSyncSectionLayout} />
+ 
+           <Route path="*" element={<NotFound />} />
+         </Route>
+@@ -178,5 +185,9 @@ function getIndexPath(state: State) {
+   if (canAccessTransforms(state)) {
+     return Urls.transformList();
+   }
++  // ERA Analyst: без библиотеки (страница-заглушка скрыта) ведём в руководство
++  if (!PLUGIN_LIBRARY.isEnabled && isEraUpsellsHidden()) {
++    return Urls.dataStudioGuide();
++  }
+   return Urls.dataStudioLibrary();
+ }
+diff --git a/frontend/src/metabase/embedding/components/EmbedModal/StaticEmbedSetupPane/LookAndFeelSettings.tsx b/frontend/src/metabase/embedding/components/EmbedModal/StaticEmbedSetupPane/LookAndFeelSettings.tsx
+index c2be0791..5ef3687c 100644
+--- a/frontend/src/metabase/embedding/components/EmbedModal/StaticEmbedSetupPane/LookAndFeelSettings.tsx
++++ b/frontend/src/metabase/embedding/components/EmbedModal/StaticEmbedSetupPane/LookAndFeelSettings.tsx
+@@ -3,6 +3,7 @@ import { jt, t } from "ttag";
+ 
+ import { ExternalLink } from "metabase/common/components/ExternalLink";
+ import { UpsellMetabaseBanner } from "metabase/common/components/upsells/UpsellMetabaseBanner";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import { useDocsUrl } from "metabase/common/hooks";
+ import type {
+   DisplayTheme,
+@@ -118,7 +119,7 @@ export const LookAndFeelSettings = ({
+                 });
+               }}
+             />
+-          ) : (
++          ) : isEraUpsellsHidden() ? null : (
+             <Text>{jt`You can change the font with ${(
+               <ExternalLink
+                 key="fontPlan"
+@@ -202,7 +203,7 @@ export const LookAndFeelSettings = ({
+         </Stack>
+       </StaticEmbedSetupPaneSettingsContentSection>
+ 
+-      {!canWhitelabel && (
++      {!canWhitelabel && !isEraUpsellsHidden() && (
+         <>
+           <Divider my="2rem" />
+           <div aria-label={t`Removing the banner`}>
+diff --git a/frontend/src/metabase/monitor/components/MonitorLayout/MonitorLayout.tsx b/frontend/src/metabase/monitor/components/MonitorLayout/MonitorLayout.tsx
+index 8d26a8f7..097218f1 100644
+--- a/frontend/src/metabase/monitor/components/MonitorLayout/MonitorLayout.tsx
++++ b/frontend/src/metabase/monitor/components/MonitorLayout/MonitorLayout.tsx
+@@ -13,6 +13,7 @@ import {
+   canAccessMonitoringTools,
+ } from "metabase/common/monitor/selectors";
+ import { useUserKeyValue } from "metabase/current-user";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import {
+   AreaLayout,
+   AreaTab,
+@@ -85,8 +86,15 @@ export function MonitorLayout() {
+ 
+   const activeSection = getActiveSection(pathname);
+ 
++  // ERA Analyst: вкладки платных функций (реклама) скрыты флагом MB_ERA_HIDE_UPSELLS
++  const hideUpsells = isEraUpsellsHidden();
++  const showDiagnostics =
++    canAccessDiagnostics && (hasDependenciesFeature || !hideUpsells);
++  const showErroringQuestions =
++    canAccessTools && (hasAuditAppFeature || !hideUpsells);
++
+   const hasContentManagement =
+-    canAccessDiagnostics || canAccessTools || canAccessAlerts;
++    showDiagnostics || showErroringQuestions || canAccessAlerts;
+   const hasLogsAndActivity = canAccessTools;
+ 
+   const upperNav = (
+@@ -97,7 +105,7 @@ export function MonitorLayout() {
+           showLabel={isNavbarOpened}
+           mb="lg"
+         >
+-          {canAccessDiagnostics && (
++          {showDiagnostics && (
+             <AreaTab
+               label={t`Dependency diagnostics`}
+               icon="search_check"
+@@ -108,7 +116,7 @@ export function MonitorLayout() {
+               onClick={() => trackMonitorSectionClicked("diagnostics")}
+             />
+           )}
+-          {canAccessTools && (
++          {showErroringQuestions && (
+             <AreaTab
+               label={t`Erroring questions`}
+               icon="warning_round"
+diff --git a/frontend/src/metabase/monitor/routes.tsx b/frontend/src/metabase/monitor/routes.tsx
+index cbbcb133..1cf6b150 100644
+--- a/frontend/src/metabase/monitor/routes.tsx
++++ b/frontend/src/metabase/monitor/routes.tsx
+@@ -2,6 +2,7 @@ import { createElement } from "react";
+ 
+ import { loadCodeEditor } from "metabase/common/components/CodeEditor/lazy";
+ import { NotFound } from "metabase/common/components/ErrorPages";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import {
+   lazyModalRouteElement,
+   modalRoute,
+@@ -99,6 +100,9 @@ const logLevelsModal = () =>
+   ]).then(([{ LogLevelsModal }]) => LogLevelsModal);
+ 
+ export function getMonitorRoutes() {
++  // ERA Analyst: страницы-заглушки платных функций скрыты флагом MB_ERA_HIDE_UPSELLS:
++  // прямой URL попадает на штатную 404 внутри Monitor (маршрут "*").
++  const showUpsellPages = !isEraUpsellsHidden();
+   return (
+     <Route element={<CanAccessMonitor />}>
+       <Route path="monitor" lazy={monitorLayout}>
+@@ -111,12 +115,12 @@ export function getMonitorRoutes() {
+             >
+               {PLUGIN_MONITOR.getDependencyDiagnosticsRoutes()}
+             </Route>
+-          ) : (
++          ) : showUpsellPages ? (
+             <Route path="dependency-diagnostics">
+               <Route index lazy={dependencyDiagnosticsUpsellPage} />
+               <Route path="*" lazy={dependencyDiagnosticsUpsellPage} />
+             </Route>
+-          )}
++          ) : null}
+         </Route>
+ 
+         <Route element={<CanAccessMonitoringTools />}>
+@@ -127,12 +131,14 @@ export function getMonitorRoutes() {
+           <Route path="logs" lazy={logs}>
+             {lazyModalRouteElement("levels", logLevelsModal)}
+           </Route>
+-          <Route
+-            path="errors"
+-            element={createElement(
+-              PLUGIN_MONITOR_TOOLS.COMPONENT || MonitorUpsell,
+-            )}
+-          />
++          {(PLUGIN_MONITOR_TOOLS.COMPONENT || showUpsellPages) && (
++            <Route
++              path="errors"
++              element={createElement(
++                PLUGIN_MONITOR_TOOLS.COMPONENT || MonitorUpsell,
++              )}
++            />
++          )}
+           <Route path="model-persistence-log" lazy={modelPersistenceLogPage}>
+             {modalRoute(":jobId", ModelPersistenceLogJobModal)}
+           </Route>
+@@ -159,7 +165,10 @@ export function getMonitorRoutes() {
+ // Diagnostics for analysts/admins; otherwise the Tools pages for users who only
+ // hold the monitoring application permission.
+ function getMonitorIndexPath(state: State) {
+-  return canAccessMonitorDiagnostics(state)
++  // ERA Analyst: если заглушка диагностики скрыта, открываем фоновые задачи
++  const hasDiagnosticsPage =
++    PLUGIN_MONITOR.isDependencyDiagnosticsEnabled || !isEraUpsellsHidden();
++  return canAccessMonitorDiagnostics(state) && hasDiagnosticsPage
+     ? Urls.dependencyDiagnostics()
+     : Urls.monitorTasks();
+ }
+diff --git a/frontend/src/metabase/nav/components/AdminNavbar/AdminNavbar.tsx b/frontend/src/metabase/nav/components/AdminNavbar/AdminNavbar.tsx
+index 25b9e3fb..aeb3634a 100644
+--- a/frontend/src/metabase/nav/components/AdminNavbar/AdminNavbar.tsx
++++ b/frontend/src/metabase/nav/components/AdminNavbar/AdminNavbar.tsx
+@@ -5,6 +5,7 @@ import { t } from "ttag";
+ import { Link } from "metabase/common/components/Link";
+ import { LogoIcon } from "metabase/common/components/LogoIcon";
+ import { getUserIsAdmin } from "metabase/current-user";
++import { isEraUpsellsHidden } from "metabase/era/settings";
+ import { useRegisterShortcut } from "metabase/palette/hooks/useRegisterShortcut";
+ import { PLUGIN_SECURITY_CENTER } from "metabase/plugins";
+ import { useSelector } from "metabase/redux";
+@@ -113,7 +114,8 @@ export const AdminNavbar = ({
+           )}
+         </Flex>
+ 
+-        {!isPaidPlan && isAdmin && <StoreLink />}
++        {/* ERA Analyst: ссылка на магазин Metabase скрыта флагом MB_ERA_HIDE_UPSELLS */}
++        {!isPaidPlan && isAdmin && !isEraUpsellsHidden() && <StoreLink />}
+       </Flex>
+       <Group gap="0.5rem" ms="auto">
+         <MobileNavbar adminPaths={adminPaths} currentPath={currentPath} />

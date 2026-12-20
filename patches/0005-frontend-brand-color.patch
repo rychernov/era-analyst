@@ -1,0 +1,20 @@
+diff --git a/frontend/src/metabase/ui/colors/derive-theme.ts b/frontend/src/metabase/ui/colors/derive-theme.ts
+index 8627c7f8..898e9902 100644
+--- a/frontend/src/metabase/ui/colors/derive-theme.ts
++++ b/frontend/src/metabase/ui/colors/derive-theme.ts
+@@ -1,5 +1,6 @@
+ import _ from "underscore";
+ 
++import { getEraBrandColors } from "metabase/era/theme";
+ import type { ResolvedColorScheme } from "metabase/utils/color-scheme";
+ import type { ColorSettings } from "metabase-types/api";
+ 
+@@ -42,6 +43,8 @@ export function deriveFullMetabaseTheme({
+   // Unjustified type cast. FIXME
+   const colors = {
+     ...baseTheme.colors,
++    // ERA Analyst: акцентный цвет бренда ERA (до whitelabel и embedding-оверрайдов)
++    ...getEraBrandColors(colorScheme),
+     ...mapChartColorsToAccents(baseTheme.chartColors),
+     ...deriveAllAccentColors(whitelabelColors ?? {}),
+     ...filteredEmbeddingColors,

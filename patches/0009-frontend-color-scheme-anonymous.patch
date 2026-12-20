@@ -1,0 +1,50 @@
+diff --git a/frontend/src/metabase/AppThemeProvider.tsx b/frontend/src/metabase/AppThemeProvider.tsx
+index d61649a0..aa83ce46 100644
+--- a/frontend/src/metabase/AppThemeProvider.tsx
++++ b/frontend/src/metabase/AppThemeProvider.tsx
+@@ -1,11 +1,13 @@
+ import { type ReactNode, useCallback, useEffect, useState } from "react";
+ 
++import { getUser } from "metabase/current-user";
+ import {
+   isPublicEmbedding,
+   isStaticEmbedding,
+ } from "metabase/embedding/config";
+ import type { DisplayTheme } from "metabase/embedding/types";
+ import { isEmbeddingSdk } from "metabase/embedding-sdk/config";
++import { useSelector } from "metabase/redux";
+ import { useUpdateSettingMutation } from "metabase/settings";
+ import type { MantineThemeOverride } from "metabase/ui";
+ import { mutateColors } from "metabase/ui/colors/colors";
+@@ -78,6 +80,9 @@ const useColorSchemeFromHash = ({
+ 
+ export const AppThemeProvider = (props: AppThemeProviderProps) => {
+   const [updateSetting] = useUpdateSettingMutation();
++  // ERA Analyst: on the sign-in page there is no session yet - the theme toggle
++  // there must not call PUT /api/setting (401 would bounce the page to the IdP).
++  const hasUser = useSelector(getUser) != null;
+ 
+   const schemeFromHash = useColorSchemeFromHash({
+     enabled: isStaticEmbedding() || isPublicEmbedding(),
+@@ -106,14 +111,16 @@ export const AppThemeProvider = (props: AppThemeProviderProps) => {
+ 
+   const handleUpdateColorScheme = useCallback(
+     async (value: ColorScheme) => {
+-      await updateSetting({
+-        key: "color-scheme",
+-        value,
+-      }).unwrap();
++      if (hasUser) {
++        await updateSetting({
++          key: "color-scheme",
++          value,
++        }).unwrap();
++      }
+ 
+       setUserColorSchemeAfterUpdate(value);
+     },
+-    [updateSetting],
++    [updateSetting, hasUser],
+   );
+ 
+   // Whitelabel colors management

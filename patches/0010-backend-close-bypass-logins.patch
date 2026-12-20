@@ -1,0 +1,44 @@
+diff --git a/src/metabase/session/api.clj b/src/metabase/session/api.clj
+index 14415d8f..9669b816 100644
+--- a/src/metabase/session/api.clj
++++ b/src/metabase/session/api.clj
+@@ -430,6 +430,8 @@
+    request]
+   (let [request-source (request/ip-address request)]
+     (throttle-check reset-password-throttler request-source))
++  ;; ERA Analyst: ссылка сброса пароля или приглашения не выдаёт сессию в обход ERA Guardian
++  (era-guardian.password/check-password-reset! (auth-identity/parse-token-user-id (:token request-body)))
+   (let [credentials  (select-keys request-body [:token :password])
+         grant-result (auth-identity/with-fallback auth-identity/login!
+                        [:provider/support-access-grant]
+@@ -532,6 +534,8 @@
+    {:keys [token]} :- [:map {:closed true}
+                        [:token ms/NonBlankString]]
+    request]
++  ;; ERA Analyst: вход через Google в обход ERA Guardian закрыт для всех
++  (era-guardian.password/check-google-login!)
+   (when-not (sso/google-auth-client-id)
+     (throw (ex-info "Google Auth is disabled." {:status-code 400})))
+   (letfn [(do-login []
+diff --git a/src/metabase/sso/integrations/slack_connect.clj b/src/metabase/sso/integrations/slack_connect.clj
+index fbb52ab1..15aad54b 100644
+--- a/src/metabase/sso/integrations/slack_connect.clj
++++ b/src/metabase/sso/integrations/slack_connect.clj
+@@ -14,6 +14,7 @@
+    [java-time.api :as t]
+    [metabase.api.common :as api]
+    [metabase.auth-identity.core :as auth-identity]
++   [metabase.era-guardian.password :as era-guardian.password]
+    [metabase.request.core :as request]
+    [metabase.sso.core :as sso]
+    [metabase.sso.providers.slack-connect :as slack-connect.provider]
+@@ -33,6 +34,9 @@
+ (defn- check-slack-connect-prereqs!
+   "Check that Slack Connect is available and enabled. Throws on failure."
+   []
++  ;; ERA Analyst: вход через Slack (режим SSO) в обход ERA Guardian закрыт; привязка в режиме link-only остаётся
++  (when (= sso-settings/slack-connect-auth-mode-sso (sso-settings/slack-connect-authentication-mode))
++    (era-guardian.password/check-slack-sso-login!))
+   (when-not (sso-settings/slack-connect-enabled)
+     (throw (ex-info (tru "Slack Connect is not enabled")
+                     {:status-code 400}))))

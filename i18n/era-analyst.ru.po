@@ -1,0 +1,97 @@
+# ERA Analyst: русские переводы новых строк (вход через ERA Guardian, брендинг, лицензия).
+# Добавляются в locales/ru.po скриптом patches/apply.sh; строки, уже переведённые в Metabase, не дублируются.
+# Английский текст служит msgid, поэтому отдельный en-файл не нужен.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+
+msgid "Sign in with ERA Guardian"
+msgstr "Войти через ERA Guardian"
+
+msgid "You have signed out of ERA Analyst."
+msgstr "Вы вышли из ERA Analyst."
+
+msgid "Your ERA Guardian account is not a member of any ERA Analyst group. Ask your administrator for access."
+msgstr "Ваша учётная запись ERA Guardian не входит ни в одну группу ERA Analyst. Обратитесь к администратору за доступом."
+
+msgid "The sign-in session has expired or was interrupted. Please sign in again."
+msgstr "Сеанс входа устарел или был прерван. Попробуйте войти ещё раз."
+
+msgid "The response from ERA Guardian could not be verified. Please sign in again."
+msgstr "Не удалось проверить ответ ERA Guardian. Попробуйте войти ещё раз."
+
+msgid "ERA Guardian did not complete the sign-in."
+msgstr "ERA Guardian не завершил вход."
+
+msgid "Your ERA Guardian account has no email address. Ask your administrator to add it."
+msgstr "В учётной записи ERA Guardian не указан email. Обратитесь к администратору."
+
+msgid "Sign-in with ERA Guardian is not configured. Contact your administrator."
+msgstr "Вход через ERA Guardian не настроен. Обратитесь к администратору."
+
+msgid "Sign-in failed. Contact your administrator."
+msgstr "Не удалось войти. Обратитесь к администратору."
+
+msgid "Light theme"
+msgstr "Светлая тема"
+
+msgid "Dark theme"
+msgstr "Тёмная тема"
+
+msgid "Analytics and reports for ERA processes"
+msgstr "Аналитика и отчёты по процессам ERA"
+
+msgid "Powered by Metabase"
+msgstr "Powered by Metabase"
+
+msgid "ERA Analyst is a modified version of Metabase OSS, licensed under AGPL-3.0."
+msgstr "ERA Analyst — изменённая версия Metabase OSS, распространяется по лицензии AGPL-3.0."
+
+msgid "Source code"
+msgstr "Исходный код"
+
+msgid "Metabase source code"
+msgstr "Исходный код Metabase"
+
+msgid "Still working on the results..."
+msgstr "Готовим результаты..."
+
+msgid "ERA Analyst is loading data..."
+msgstr "ERA Analyst загружает данные..."
+
+msgid "Access to ERA Analyst is denied."
+msgstr "Доступ к ERA Analyst запрещён."
+
+msgid "Password sign-in is disabled. Sign in with ERA Guardian."
+msgstr "Вход по паролю отключён. Войдите через ERA Guardian."
+
+msgid "Is sign-in with ERA Guardian configured?"
+msgstr "Настроен ли вход через ERA Guardian?"
+
+msgid "Is the emergency password sign-in for the local administrator enabled?"
+msgstr "Включён ли аварийный вход по паролю для локального администратора?"
+
+msgid "Redirect to ERA Guardian automatically from the sign-in page?"
+msgstr "Перенаправлять ли со страницы входа в ERA Guardian автоматически?"
+
+msgid "Where users of this service can get the modified source code (AGPL-3.0 section 13)."
+msgstr "Где пользователи сервиса могут получить изменённый исходный код (AGPL-3.0, раздел 13)."
+
+msgid "Hide advertising of paid Metabase features?"
+msgstr "Скрывать ли рекламу платных функций Metabase?"
+
+msgid "Google sign-in is disabled. Sign in with ERA Guardian."
+msgstr "Вход через Google отключён. Войдите через ERA Guardian."
+
+msgid "Slack sign-in is disabled. Sign in with ERA Guardian."
+msgstr "Вход через Slack отключён. Войдите через ERA Guardian."
+
+msgid "Password reset is disabled. Sign in with ERA Guardian."
+msgstr "Сброс пароля по ссылке отключён. Войдите через ERA Guardian."
+
+msgid "Google sign-in is disabled"
+msgstr "Вход через Google отключён"
+
+msgid "Google sign-in is disabled in ERA Analyst: users sign in with ERA Guardian. The server rejects Google sign-in attempts even if Google settings were saved earlier."
+msgstr "Вход через Google в ERA Analyst отключён: пользователи входят через ERA Guardian. Сервер отклоняет попытки входа через Google, даже если настройки Google были сохранены ранее."

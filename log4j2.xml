@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ERA Analyst 0.11.0-rc3: конфигурация log4j2 для Metabase OSS v0.64.13.
+  Основа - штатный resources/log4j2.xml тега v0.64.13 (без изменений, кроме блока ERA ниже).
+  Подключается как docker config (stack.yaml, analyst_log4j2) и -Dlog4j.configurationFile в JAVA_OPTS.
+
+  Страница «Мониторинг» -> «Журналы приложения» берёт записи из appender'а metabase-appender, который
+  Metabase добавляет программно ко всем логгерам этого файла (metabase.logger.core) - в файле для неё
+  ничего настраивать не нужно. Фильтр на уровне логгера (ниже) действует и на неё, и на STDOUT.
+
+  ERA: журнал запросов metabase.server.middleware.log
+  - уровень - MB_ERA_HTTP_LOG_LEVEL (era.env: ERA_ANALYST_HTTP_LOG_LEVEL), по умолчанию DEBUG, как в
+    штатной сборке. INFO - без журнала успешных запросов (2xx/3xx и 400-402 Metabase пишет на DEBUG,
+    403-499 - WARN, 5xx - ERROR);
+  - успешные проверки здоровья (GET /api/health 2xx) отбрасываются. Сообщение может быть окрашено
+    ANSI-кодами (MB_COLORIZE_LOGS): "ESC[32mGET /api/health 200 ...ESC[0m", поэтому перед словами
+    допускаются последовательности ESC[...m. Неуспешные проверки (не 2xx) остаются;
+  - MB_ERA_LOG_HEALTHCHECKS=true (era.env: ERA_ANALYST_LOG_HEALTHCHECKS) - фильтр не создаётся
+    (арбитр EnvironmentArbiter log4j2), проверки снова пишутся в журнал.
+-->
+<Configuration>
+  <Appenders>
+    <Console name="STDOUT" target="SYSTEM_OUT" follow="true">
+      <PatternLayout pattern="%date %level %logger{2} :: %message %notEmpty{%X}%n%throwable">
+        <replace regex=":basic-auth \\[.*\\]" replacement=":basic-auth [redacted]"/>
+      </PatternLayout>
+    </Console>
+
+    <!-- This file appender is provided as an example -->
+    <!--
+    <RollingFile name="FILE" fileName="${logfile.path}/metabase.log" filePattern="${logfile.path}/metabase.log.%i">
+      <Policies>
+        <SizeBasedTriggeringPolicy size="500 MB"/>
+      </Policies>
+      <DefaultRolloverStrategy max="2"/>
+      <PatternLayout pattern="%d [%t] %-5p%c - %m%n">
+        <replace regex=":basic-auth \\[.*\\]" replacement=":basic-auth [redacted]"/>
+      </PatternLayout>
+    </RollingFile>
+    -->
+
+    <!-- Eval-trace sink (metabase.ai-tracing): one JSONL file per eval session, keyed on the
+         mb-eval-session-id ThreadContext value. Inert unless that key is set (i.e. only during a
+         capture). NOTE: the `$$` in the Routes pattern is REQUIRED — a single `$` resolves once at
+         config-parse time and collapses every session into one file. `%m%n` keeps each line pure
+         JSON. No redaction: traces intentionally contain full prompts; keep this off in prod. -->
+    <Routing name="EVAL_TRACE_ROUTING">
+      <Routes pattern="$${ctx:mb-eval-session-id}">
+        <Route>
+          <File name="eval-trace-${ctx:mb-eval-session-id}"
+                fileName="${sys:logfile.path:-target/log}/eval-traces/${ctx:mb-eval-session-id}.jsonl"
+                append="true">
+            <PatternLayout pattern="%m%n"/>
+          </File>
+        </Route>
+        <!-- Required default route: fires when the ctx key is absent. -->
+        <Route key="$${ctx:mb-eval-session-id}" ref="STDOUT"/>
+      </Routes>
+      <IdlePurgePolicy timeToLive="15" timeUnit="MINUTES"/>
+    </Routing>
+  </Appenders>
+
+  <Loggers>
+    <Logger name="com.mchange" level="ERROR"/>
+    <Logger name="liquibase" level="INFO"/>
+    <Logger name="metabase" level="INFO"/>
+    <Logger name="metabase-enterprise" level="INFO"/>
+    <Logger name="metabase.metabot" level="DEBUG"/>
+    <!-- Eval-trace sink. The single on/off switch is MB_AI_EVAL_CAPTURE (off by default): this
+         logger only ever receives events while a capture is active, so on a normal instance it
+         writes nothing even though it sits at INFO. additivity=false keeps these lines out of the
+         main app log. Set level="off" here as a hard kill if you ever need to mute it regardless
+         of the capture flag. -->
+    <Logger name="metabase.ai-tracing.log" level="info" additivity="false">
+      <AppenderRef ref="EVAL_TRACE_ROUTING"/>
+    </Logger>
+    <Logger name="metabase.plugins" level="DEBUG"/>
+    <Logger name="metabase.query-processor.async" level="DEBUG"/>
+    <Logger name="metabase.server.middleware" level="DEBUG"/>
+
+    <!-- ERA: журнал запросов (см. комментарий в начале файла) -->
+    <Logger name="metabase.server.middleware.log" level="${env:MB_ERA_HTTP_LOG_LEVEL:-DEBUG}">
+      <Select>
+        <EnvironmentArbiter propertyName="MB_ERA_LOG_HEALTHCHECKS" propertyValue="true"/>
+        <DefaultArbiter>
+          <RegexFilter regex="(?s)^(?:\e\[[0-9;]*m)*GET (?:\e\[[0-9;]*m)*/api/health(?:\e\[[0-9;]*m)* (?:\e\[[0-9;]*m)*2[0-9][0-9]\b.*"
+                       onMatch="DENY" onMismatch="NEUTRAL"/>
+        </DefaultArbiter>
+      </Select>
+    </Logger>
+
+    <Logger name="org.quartz" level="INFO"/>
+    <Logger name="net.snowflake.client.internal.jdbc.SnowflakeConnectString" level="ERROR"/>
+    <Logger name="net.snowflake.client.internal.core.SessionUtil" level="FATAL"/>
+
+    <Root level="WARN">
+      <AppenderRef ref="STDOUT"/>
+    </Root>
+  </Loggers>
+</Configuration>

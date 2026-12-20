@@ -1,0 +1,26 @@
+diff --git a/frontend/src/metabase/auth/components/AuthLayout/AuthLayout.tsx b/frontend/src/metabase/auth/components/AuthLayout/AuthLayout.tsx
+index 144f2cdb..e6c86caf 100644
+--- a/frontend/src/metabase/auth/components/AuthLayout/AuthLayout.tsx
++++ b/frontend/src/metabase/auth/components/AuthLayout/AuthLayout.tsx
+@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
+ 
+ import { LighthouseIllustration } from "metabase/common/components/LighthouseIllustration";
+ import { LogoIcon } from "metabase/common/components/LogoIcon";
++import { EraAuthLayout } from "metabase/era/components/EraAuthLayout";
+ import { useSelector } from "metabase/redux";
+ import { getLoginPageIllustration } from "metabase/selectors/whitelabel";
+ 
+@@ -15,7 +16,12 @@ interface AuthLayoutProps {
+   children?: ReactNode;
+ }
+ 
+-export const AuthLayout = ({ children }: AuthLayoutProps): JSX.Element => {
++// ERA Analyst: страницы входа, восстановления и сброса пароля в стиле ERA.
++export const AuthLayout = EraAuthLayout;
++
++export const MetabaseAuthLayout = ({
++  children,
++}: AuthLayoutProps): JSX.Element => {
+   const loginPageIllustration = useSelector(getLoginPageIllustration);
+ 
+   return (

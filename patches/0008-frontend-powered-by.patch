@@ -1,0 +1,56 @@
+diff --git a/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx b/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
+index 1c18aa2b..92209710 100644
+--- a/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
++++ b/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
+@@ -4,6 +4,7 @@ import { AdminNavWrapper } from "metabase/admin/components/AdminNav";
+ import { UpsellGem } from "metabase/common/components/upsells/components/UpsellGem";
+ import { useHasTokenFeature } from "metabase/common/hooks";
+ import { getUserIsAdmin } from "metabase/current-user";
++import { PoweredByMetabase } from "metabase/era/components/PoweredByMetabase";
+ import {
+   PLUGIN_DATA_APPS,
+   PLUGIN_REMOTE_SYNC,
+@@ -152,6 +153,10 @@ export function SettingsNav() {
+           <SecurityCenterPromoCard />
+         </Box>
+       )}
++      {/* ERA Analyst: указание на исходный проект в настройках */}
++      <Box pt="md" px="sm" pb="sm" c="text-secondary" fz="sm">
++        <PoweredByMetabase />
++      </Box>
+     </AdminNavWrapper>
+   );
+ }
+diff --git a/frontend/src/metabase/nav/components/AboutModal/AboutModal.tsx b/frontend/src/metabase/nav/components/AboutModal/AboutModal.tsx
+index 9fddd0c4..8233c125 100644
+--- a/frontend/src/metabase/nav/components/AboutModal/AboutModal.tsx
++++ b/frontend/src/metabase/nav/components/AboutModal/AboutModal.tsx
+@@ -2,6 +2,10 @@ import { t } from "ttag";
+ import _ from "underscore";
+ 
+ import { LogoIcon } from "metabase/common/components/LogoIcon";
++import {
++  EraLicenseNotice,
++  PoweredByMetabase,
++} from "metabase/era/components/PoweredByMetabase";
+ import { useSelector } from "metabase/redux";
+ import {
+   getApplicationName,
+@@ -55,6 +59,17 @@ export const AboutModal = ({
+               </Text>
+             ))}
+ 
++          {/* ERA Analyst: происхождение и лицензия (AGPL-3.0, §13) */}
++          <Divider size={2} w="100%" />
++          <Stack align="center" gap={4} ta="center">
++            <Text fz="sm" fw="bold" c="text-secondary" lh="sm">
++              <PoweredByMetabase />
++            </Text>
++            <Text fz="sm" c="text-secondary" lh="sm">
++              <EraLicenseNotice />
++            </Text>
++          </Stack>
++
+           {showTrademark && (
+             <>
+               <Divider size={2} w="100%" />

@@ -1,0 +1,89 @@
+diff --git a/frontend/src/metabase/admin/settings/auth/containers/GoogleAuthCard/GoogleAuthCard.tsx b/frontend/src/metabase/admin/settings/auth/containers/GoogleAuthCard/GoogleAuthCard.tsx
+index 9db4a3fd..b4fc47e0 100644
+--- a/frontend/src/metabase/admin/settings/auth/containers/GoogleAuthCard/GoogleAuthCard.tsx
++++ b/frontend/src/metabase/admin/settings/auth/containers/GoogleAuthCard/GoogleAuthCard.tsx
+@@ -1,10 +1,12 @@
+ import { t } from "ttag";
+ 
+ import { LoadingAndErrorWrapper } from "metabase/common/components/LoadingAndErrorWrapper";
++import { getEraGoogleDisabledText } from "metabase/era/components/EraGoogleAuthDisabled";
++import { isEraGuardianEnabled } from "metabase/era/settings";
+ import { useAdminSetting } from "metabase/settings";
+ import type { EnterpriseSettings } from "metabase-types/api";
+ 
+-import { AuthCard } from "../../components/AuthCard";
++import { AuthCard, AuthCardBody } from "../../components/AuthCard";
+ import { GOOGLE_SCHEMA } from "../../constants";
+ 
+ export function GoogleAuthCard() {
+@@ -24,6 +26,21 @@ export function GoogleAuthCard() {
+     );
+   };
+ 
++  // ERA Analyst: вход через Google закрыт, пока настроен вход через ERA Guardian
++  if (isEraGuardianEnabled()) {
++    return (
++      <AuthCardBody
++        type="google"
++        title={t`Sign in with Google`}
++        description={getEraGoogleDisabledText()}
++        isEnabled={false}
++        isConfigured
++        badgeText={t`Disabled`}
++        footer={<span data-testid="era-google-disabled" />}
++      />
++    );
++  }
++
+   if (isLoading) {
+     return <LoadingAndErrorWrapper loading />;
+   }
+diff --git a/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx b/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
+index 92209710..3d5866d8 100644
+--- a/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
++++ b/frontend/src/metabase/admin/settings/components/SettingsNav/SettingsNav.tsx
+@@ -5,6 +5,7 @@ import { UpsellGem } from "metabase/common/components/upsells/components/UpsellG
+ import { useHasTokenFeature } from "metabase/common/hooks";
+ import { getUserIsAdmin } from "metabase/current-user";
+ import { PoweredByMetabase } from "metabase/era/components/PoweredByMetabase";
++import { isEraGuardianEnabled } from "metabase/era/settings";
+ import {
+   PLUGIN_DATA_APPS,
+   PLUGIN_REMOTE_SYNC,
+@@ -52,7 +53,10 @@ export function SettingsNav() {
+           />
+         )}
+         <SettingsNavItem path="authentication/api-keys" label={t`API keys`} />
+-        <SettingsNavItem path="authentication/google" label={t`Google auth`} />
++        {/* ERA Analyst: вход через Google закрыт, пока настроен вход через ERA Guardian */}
++        {!isEraGuardianEnabled() && (
++          <SettingsNavItem path="authentication/google" label={t`Google auth`} />
++        )}
+         <SettingsNavItem path="authentication/ldap" label="LDAP" />
+         {hasSaml && <SettingsNavItem path="authentication/saml" label="SAML" />}
+         {hasJwt && <SettingsNavItem path="authentication/jwt" label="JWT" />}
+diff --git a/frontend/src/metabase/admin/settingsRoutes.tsx b/frontend/src/metabase/admin/settingsRoutes.tsx
+index 4be71747..1544c991 100644
+--- a/frontend/src/metabase/admin/settingsRoutes.tsx
++++ b/frontend/src/metabase/admin/settingsRoutes.tsx
+@@ -1,6 +1,8 @@
+ import type { Store } from "@reduxjs/toolkit";
+ 
+ import { NotFound } from "metabase/common/components/ErrorPages";
++import { EraGoogleAuthDisabled } from "metabase/era/components/EraGoogleAuthDisabled";
++import { isEraGuardianEnabled } from "metabase/era/settings";
+ import {
+   PLUGIN_AUTH_PROVIDERS,
+   PLUGIN_DATA_APPS,
+@@ -82,7 +84,10 @@ const authenticationSettings =
+ const googleAuth = () =>
+   import(
+     /* webpackChunkName: "admin-settings" */ "./settings/auth/components/GoogleAuthForm"
+-  ).then(({ GoogleAuthForm }) => ({ Component: GoogleAuthForm }));
++  ).then(({ GoogleAuthForm }) => ({
++    // ERA Analyst: вместо формы Google - пояснение, что вход через Google закрыт
++    Component: isEraGuardianEnabled() ? EraGoogleAuthDisabled : GoogleAuthForm,
++  }));
+ 
+ const ldapAuth = () =>
+   import(

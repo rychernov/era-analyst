@@ -1,0 +1,22 @@
+diff --git a/frontend/src/metabase/nav/components/AppBar/AppBarLogo.tsx b/frontend/src/metabase/nav/components/AppBar/AppBarLogo.tsx
+index f58f16c9..e219e636 100644
+--- a/frontend/src/metabase/nav/components/AppBar/AppBarLogo.tsx
++++ b/frontend/src/metabase/nav/components/AppBar/AppBarLogo.tsx
+@@ -2,6 +2,7 @@ import type { MouseEvent } from "react";
+ 
+ import { LogoIcon } from "metabase/common/components/LogoIcon";
+ import { useIsAtHomepageDashboard } from "metabase/common/hooks/use-is-at-homepage-dashboard";
++import { EraWordmark } from "metabase/era/components/EraLogo";
+ 
+ import { LogoLink } from "./AppBarLogo.styled";
+ 
+@@ -44,7 +45,8 @@ export function AppBarLogo({
+       disabled={!isNavBarEnabled}
+       data-testid="main-logo-link"
+     >
+-      <LogoIcon height={32} />
++      {/* ERA Analyst: логотип со словесной частью на широком экране, знак на узком */}
++      {isSmallAppBar ? <LogoIcon height={32} /> : <EraWordmark height={26} />}
+     </LogoLink>
+   );
+ }
