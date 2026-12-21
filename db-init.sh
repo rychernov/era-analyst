@@ -20,7 +20,7 @@ SRC_DB=${ANALYST_SOURCE_DB:-operaton}
 SRC_OWNER=${ANALYST_SOURCE_OWNER:-operaton}
 log() { echo "[analyst-db-init] $*"; }
 
-for i in $(seq 1 120); do pg_isready -q -d "$SRC_DB" && break; sleep 2; done
+for _ in $(seq 1 120); do pg_isready -q -d "$SRC_DB" && break; sleep 2; done
 
 [ "$ROLES" = external ] || psql -v ON_ERROR_STOP=1 -q -d postgres \
   -v app_db="$APP_DB" -v app_user="$APP_USER" -v app_pw="$ANALYST_DB_PASSWORD" \
