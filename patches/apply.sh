@@ -83,7 +83,7 @@ if missing:
         print(f"     {i}", file=sys.stderr)
 PY
 
-if git status --porcelain | grep -q '^.. enterprise/'; then
+if git status --porcelain | grep '^.. enterprise/' >/dev/null; then
   echo "Изменения в enterprise/ недопустимы" >&2
   exit 1
 fi
