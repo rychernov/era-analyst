@@ -8,6 +8,10 @@ secrets/era_ldap_demo_password).
 
     python3 e2e.py [--domain localhost]
 
+0.14.0: домен по умолчанию - ERA_E2E_BASE_DOMAIN (иначе localhost). ERA_E2E_CONNECT=<IP> - браузер
+соединяется с этим адресом для <домен> и *.<домен> (имя в TLS и Host не меняется) - например
+127.0.0.1 при SSH-туннеле к порту 443, если публичный адрес стенда закрыт межсетевым экраном.
+
 Проверяется:
   1. IIvanov (RBPA_ANALYST_ADMIN) входит, он администратор, имя из токена;
   2. PPetrov (RBPA_ANALYST_VIEWERS) входит, не администратор, админ-API закрыт (403),
@@ -264,7 +268,11 @@ async def sso_login(ctx, url, user):
 async def main(domain):
     analyst, conductor = f"https://analyst.{domain}", f"https://conductor.{domain}"
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=["--ignore-certificate-errors"])
+        args = ["--ignore-certificate-errors"]
+        connect = os.environ.get("ERA_E2E_CONNECT", "").strip()
+        if connect:
+            args.append(f"--host-resolver-rules=MAP *.{domain} {connect},MAP {domain} {connect}")
+        b = await p.chromium.launch(args=args)
         new = lambda: b.new_context(ignore_https_errors=True, locale="ru-RU")
 
         await current_user_checks(new, analyst)
@@ -324,5 +332,5 @@ async def main(domain):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--domain", default="localhost")
+    ap.add_argument("--domain", default=os.environ.get("ERA_E2E_BASE_DOMAIN") or "localhost")
     sys.exit(asyncio.run(main(ap.parse_args().domain)))
