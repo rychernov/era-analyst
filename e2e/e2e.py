@@ -233,7 +233,14 @@ async def current_user_checks(new, analyst):
             uuid = body(await api(adm, f"/api/card/{me_card}/public_link", "POST")).get("uuid")
             anon = await (await new()).new_page()
             await anon.goto(analyst + "/auth/login?logged_out=1", wait_until="domcontentloaded")
-            r = await api(anon, f"/api/public/card/{uuid}/query")
+            # enable-public-sharing включается на одной реплике Analyst; остальные видят новое значение
+            # после обновления кеша настроек (до минуты) и до того отвечают «Публичный доступ по ссылке
+            # не включён» (на странице - общее «Произошла ошибка»). Повтор до 90 с.
+            for _ in range(30):
+                r = await api(anon, f"/api/public/card/{uuid}/query")
+                if RU_PUBLIC in r["body"]:
+                    break
+                await asyncio.sleep(3)
             check("0.12: публичная ссылка отказывает по-русски",
                   bool(uuid) and RU_PUBLIC in r["body"] and "ivanov@" not in r["body"],
                   r["body"][:160])

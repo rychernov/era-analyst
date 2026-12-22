@@ -15,7 +15,7 @@
   7. 0.12.0: вопросы «Текущий пользователь» и «Мои задачи в ERA Conductor» с переменными
      {{era_user_login}}/{{era_user_email}} (добавляются и на существующий дашборд); при
      ANALYST_DEMO_PROCESSES=true - по одной открытой задаче на iivanov и ppetrov, если у них нет задач.
-Только стандартная библиотека Python (образ apache/nifi:2.11.0).
+Только стандартная библиотека Python (образ ERA Integrator).
 """
 import json
 import os
